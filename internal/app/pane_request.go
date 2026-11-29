@@ -107,7 +107,7 @@ func (a *App) attention(args attentionArgs) error {
 	if args.Answered {
 		return nil
 	}
-	if flowRun := a.flowRunOf(id); flowRun != nil && !a.inPane(flowRun) {
+	if flowRun := a.flowRunOf(id); flowRun != nil {
 		a.flowRunWaits(flowRun)
 		return nil
 	}

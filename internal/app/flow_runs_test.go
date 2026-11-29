@@ -48,12 +48,26 @@ func TestRRunsAFlowOutOfSightAndTShowsIt(t *testing.T) {
 	}
 }
 
-func TestShiftTTakesTheRunOutToAPaneUnderItsID(t *testing.T) {
-	a, _, _ := startedOutOfSight(t)
-	run := a.flowRuns["build"]
+func TestShiftTMirrorsTheRunInAPane(t *testing.T) {
+	a, p, l := startedOutOfSight(t)
+	run, inspect := a.flowRuns["build"], a.currentTab().focused
 	pressDrawn(a, letter('T'))
-	if v, ok := a.currentTab().views[run.id].(*runView); !ok || v != run.view || a.flowRuns["build"] != run {
-		t.Fatalf("T did not place the terminal as pane %d: %v", run.id, a.currentTab().views)
+	m, ok := a.currentTab().focusedView().(*terminalMirror)
+	if !ok || m.runView != run.view || a.flowRuns["build"] != run {
+		t.Fatalf("T did not mirror the terminal: %T", a.currentTab().focusedView())
+	}
+	tab := a.currentTab()
+	if pane := contentRect(tab.layoutFrame(tab.focused, a.workspaceArea())); run.view.size.Cols != pane.Dx() {
+		t.Errorf("the focused mirror left the terminal %d wide, want its pane's %d", run.view.size.Cols, pane.Dx())
+	}
+	pressDrawn(a, letter('x'))
+	if keys := l.views[0].keys; len(keys) != 1 || keys[0].Text != "x" {
+		t.Errorf("the mirror sent %v to the run, want x", keys)
+	}
+	a.focusPane(a.currentTab(), inspect)
+	pressDrawn(a, letter('t'))
+	if p.shownRun() != run {
+		t.Error("t does not show the terminal in the inspect while a pane mirrors it")
 	}
 }
 
@@ -70,32 +84,33 @@ func TestTOpensTheTerminalBeforeARunAndRRunsInIt(t *testing.T) {
 	}
 }
 
-func TestRRunsInTheTerminalAlreadyInAPane(t *testing.T) {
-	a, p, l := inspectOfBuild(t)
+func TestRRunsInTheTerminalAPaneMirrors(t *testing.T) {
+	a, _, l := inspectOfBuild(t)
 	inspect := a.currentTab().focused
 	pressDrawn(a, letter('T'))
+	mirror := a.currentTab().focused
 	run := a.flowRuns["build"]
-	if _, ok := a.currentTab().views[run.id]; !ok || len(l.programs) != 0 {
-		t.Fatalf("T did not put an idle terminal in a pane: %d programs", len(l.programs))
+	if _, ok := a.currentTab().views[mirror].(*terminalMirror); !ok || len(l.programs) != 0 {
+		t.Fatalf("T did not mirror an idle terminal: %d programs", len(l.programs))
 	}
 	a.focusPane(a.currentTab(), inspect)
 	panes := len(a.currentTab().views)
 	pressDrawn(a, letter('r'))
 	if len(l.programs) != 1 || !run.view.running || len(a.currentTab().views) != panes {
-		t.Fatalf("r did not run in the pane: %d programs, %d panes", len(l.programs), len(a.currentTab().views))
+		t.Fatalf("r did not run in the mirrored terminal: %d programs, %d panes", len(l.programs), len(a.currentTab().views))
 	}
-	pressDrawn(a, letter('t'))
-	if a.currentTab().focused != run.id || p.shownRun() != nil {
-		t.Errorf("t did not focus the terminal's pane")
+	pressDrawn(a, letter('T'))
+	if a.currentTab().focused != mirror || len(a.currentTab().views) != panes {
+		t.Errorf("a second T opened another mirror instead of focusing the first")
 	}
 }
 
-func TestClosingTheTerminalsPaneForgetsIt(t *testing.T) {
-	a, _, _ := inspectOfBuild(t)
+func TestClosingAMirrorLeavesTheRun(t *testing.T) {
+	a, _, l := startedOutOfSight(t)
 	pressDrawn(a, letter('T'))
 	a.closeFocused()
-	if a.flowRuns["build"] != nil {
-		t.Error("the closed terminal is still the flow's")
+	if run := a.flowRuns["build"]; run == nil || l.views[0].closed {
+		t.Error("closing the mirror ended the flow's terminal")
 	}
 }
 

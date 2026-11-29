@@ -142,11 +142,11 @@ var keyContexts = []keyContext{
 		{"run", "run the flow in its terminal", []string{"r"}},
 		{"params", "run with variables", []string{"p"}},
 		{"test", "test the step or range", []string{"X", "shift+x"}},
-		{"terminal", "show the flow's terminal in place of the chart, or its pane", []string{"t"}},
-		{"terminal-pane", "put the flow's terminal in a pane", []string{"T", "shift+t"}},
+		{"terminal", "show the flow's terminal in place of the chart", []string{"t"}},
+		{"terminal-pane", "mirror the flow's terminal in a pane: the same run, answered from either", []string{"T", "shift+t"}},
 		{"stop", "stop the flow's run", []string{"S", "shift+s"}},
 		{"breakpoint", "add or remove a breakpoint: the run pauses before the step until enter", []string{"b"}},
-		{"async", "run the step async, beside the flow until an await, or in turn again", []string{"&"}},
+		{"async", "run the step async, beside the flow until an await, or in turn again", []string{"A", "shift+a"}},
 		{"variables", "edit the flow's variables", []string{"v"}},
 		{"copy-chart", "copy the chart, as drawn at this zoom", []string{"C", "shift+c"}},
 		{"edit", "edit the step", []string{"e"}},
@@ -155,6 +155,8 @@ var keyContexts = []keyContext{
 		{"range-down", "grow the range down", []string{"shift+down"}},
 		{"move-down", "move the step down", []string{"J", "shift+j"}},
 		{"move-up", "move the step up", []string{"K", "shift+k"}},
+		{"move-left", "move the step to the branch on the left", []string{"H", "shift+h", "shift+left"}},
+		{"move-right", "move the step to the branch on the right", []string{"L", "shift+l", "shift+right"}},
 		{"move-mode", "move the step with the arrows; in the list, move or rename the flow or directory", []string{"m"}},
 		{"export", "keep a variable an if, a switch or a repeat makes after it", []string{"x"}},
 		{"undo", "undo the last change", []string{"z"}},
@@ -591,6 +593,10 @@ func viewKeyContext(v view) string {
 	case *logsPanel:
 		return "logs"
 	case *runView:
+		if !v.running {
+			return "run"
+		}
+	case *terminalMirror:
 		if !v.running {
 			return "run"
 		}

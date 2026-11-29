@@ -2,6 +2,7 @@ package app
 
 import (
 	"image"
+	"slices"
 	"time"
 
 	uv "github.com/AlexandreSJ/noct/third_party/ultraviolet"
@@ -13,13 +14,12 @@ import (
 )
 
 // A flow runs as a program does: one run at a time, in the flow's own terminal. The terminal
-// exists before a run, once t shows it or T puts it in a pane, and stays where it is between
-// runs: r runs the flow there, in the inspect out of sight or in its pane. The inspect shows it in
-// place of the chart (t), the list marks it while it runs and while it waits for an answer. The
-// workspace keeps it, so it outlives the inspect and a detach.
+// exists before a run, once t shows it in place of the chart or T mirrors it in a pane, and r
+// runs the flow there, out of sight while nothing shows it. The list marks it while it runs and
+// while it waits for an answer. The workspace keeps it, so it outlives the inspect and a detach.
 
-// flowRun is a flow's terminal. id is its own, as a pane's, which its program knows as NOCT_PANE
-// and keeps when it goes to a pane.
+// flowRun is a flow's terminal. id is its own, as a pane's, which its program knows as NOCT_PANE,
+// for the steps that open panes and the prompts that call for attention to find it.
 type flowRun struct {
 	id   layout.PaneID
 	flow string
@@ -43,8 +43,10 @@ func (a *App) flowTerminal(name string) *flowRun {
 	run := &flowRun{id: a.newPaneID(), flow: name}
 	run.view = newIdleRunView("flow "+name, &a.palette, a.flowRunSize(), a.workDir)
 	run.view.close = func() {
-		a.detachView(run.id)
 		a.dropFlowRun(run)
+		for _, id := range a.mirrorsOf(run) {
+			a.detachView(id)
+		}
 	}
 	run.view.rerun = func() { a.runFlowNamed(name) }
 	a.flowRuns[name] = run
@@ -94,27 +96,6 @@ func (a *App) dropFlowRun(run *flowRun) {
 	}
 }
 
-// inPane tells whether the terminal is a pane of the workspace, not the inspect's to show.
-func (a *App) inPane(run *flowRun) bool {
-	_, t := a.paneOwner(run.id)
-	return t != nil
-}
-
-// flowRunInPane puts the flow's terminal in a pane beside the focused one, under its own id, so
-// the steps that open panes and the prompts that call for attention still find it; one already
-// in a pane gets the focus.
-func (a *App) flowRunInPane(name string) {
-	run := a.flowTerminal(name)
-	if a.inPane(run) {
-		a.bringPane(run.id)
-		return
-	}
-	a.openPanelAs(run.id, func(_ layout.PaneID, frame image.Rectangle) (view, error) {
-		run.view.Resize(contentSize(frame))
-		return run.view, nil
-	})
-}
-
 // stopFlowRun stops the flow's run, as ctrl+c in its terminal would end it.
 func (a *App) stopFlowRun(name string) {
 	run, ok := a.flowRuns[name]
@@ -130,9 +111,14 @@ func (a *App) stopFlowRun(name string) {
 	a.notice = "stopping flow " + name
 }
 
-// flowRunWaits tells the user the flow waits for an answer, unless its terminal shows.
+// flowRunWaits tells the user the flow waits for an answer, unless its terminal shows: a pane
+// mirroring it comes to the screen, or else noct tells.
 func (a *App) flowRunWaits(run *flowRun) {
 	if a.flowRunShown(run) {
+		return
+	}
+	if ids := a.mirrorsOf(run); len(ids) > 0 && a.bringPane(ids[0]) {
+		a.notice = "flow " + run.flow + " waits for your answer"
 		return
 	}
 	text := "flow " + run.flow + " waits for your answer: t in the inspect shows it"
@@ -140,11 +126,11 @@ func (a *App) flowRunWaits(run *flowRun) {
 	a.notify(text)
 }
 
-// flowRunShown tells whether the terminal is on screen: in its pane, or in an inspect that shows
-// it in place of the chart.
+// flowRunShown tells whether the terminal is on screen: in a pane mirroring it, or in an inspect
+// that shows it in place of the chart.
 func (a *App) flowRunShown(run *flowRun) bool {
-	if a.inPane(run) {
-		return a.inSight(run.id)
+	if slices.ContainsFunc(a.mirrorsOf(run), a.inSight) {
+		return true
 	}
 	t := a.currentTab()
 	if t == nil || a.client == nil {
@@ -200,19 +186,12 @@ func (p *inspectPanel) shownRun() *flowRun {
 	if !ok {
 		return nil
 	}
-	if run := p.app.flowRuns[f.Name]; run != nil && !p.app.inPane(run) {
-		return run
-	}
-	return nil
+	return p.app.flowRuns[f.Name]
 }
 
-// showTerminal shows the flow's terminal in place of the chart, or focuses its pane.
+// showTerminal shows the flow's terminal in place of the chart.
 func (p *inspectPanel) showTerminal(f flow.Flow) {
-	run := p.app.flowTerminal(f.Name)
-	if p.app.inPane(run) {
-		p.app.bringPane(run.id)
-		return
-	}
+	p.app.flowTerminal(f.Name)
 	p.showRun, p.focusChart = true, true
 }
 
@@ -230,9 +209,7 @@ func (p *inspectPanel) drawRun(screen uv.Screen, area image.Rectangle, f flow.Fl
 	line, title := p.frameStyles(true)
 	drawRule(screen, area.Min.X, area.Max.X, area.Min.Y, "terminal of "+f.Name, "", line, title)
 	inner := image.Rect(area.Min.X, area.Min.Y+1, area.Max.X, area.Max.Y)
-	if size := (pty.Size{Cols: inner.Dx(), Rows: inner.Dy()}); size != run.view.size {
-		run.view.Resize(size)
-	}
+	p.app.fitWhereFocused(run, p, inner)
 	run.view.Draw(screen, inner)
 	p.runArea = inner
 }

@@ -58,13 +58,13 @@ func TestJMovesAStepIntoTheIfBelowAndZUndoesIt(t *testing.T) {
 
 func TestMoveModeMovesWithTheArrows(t *testing.T) {
 	a, p := openMovesFlow(t)
-	pressDrawn(a, letter('m'), downPress, downPress, downPress, downPress) // into yes, past b, into no, out
+	pressDrawn(a, letter('m'), downPress, downPress, downPress) // into yes, past b, out
 	if !p.moving {
 		t.Fatal("m did not start moving")
 	}
 	steps := loadFlowSteps(t, "moves")
 	if len(steps) != 3 || steps[0].ID != "when" || steps[1].ID != "a" || steps[0].Else != nil && len(steps[0].Else) > 0 {
-		t.Errorf("four downs: %+v, want a just after the if", steps)
+		t.Errorf("three downs: %+v, want a just after the if", steps)
 	}
 	pressDrawn(a, enterPress)
 	if p.moving {
@@ -206,10 +206,15 @@ func TestGHomeAndEndGoToTheFlowsStartAndEnd(t *testing.T) {
 	if p.selected != endKey {
 		t.Errorf("G selected %q, want the end", p.selected)
 	}
-	pressDrawn(a, letter('a'), letter('e'))
-	if p.editor != nil || len(loadFlowSteps(t, "moves")) != 3 {
-		t.Errorf("a or e at the end did something: editor %T", p.editor)
+	pressDrawn(a, letter('e'))
+	if p.editor != nil {
+		t.Errorf("e at the end opened %T", p.editor)
 	}
+	pressDrawn(a, letter('a'))
+	if _, picking := p.editor.(*stepPicker); !picking {
+		t.Errorf("a at the end opened %T, want the steps to add", p.editor)
+	}
+	pressDrawn(a, escPress)
 	pressDrawn(a, letter('g'))
 	if p.selected != headKey(chartSlot{}) {
 		t.Errorf("g selected %q, want the start", p.selected)

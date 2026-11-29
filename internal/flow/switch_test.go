@@ -234,8 +234,8 @@ steps:
 	}
 }
 
-// J and K move a step through a switch's cases one after the other, as through an if's branches.
-func TestShiftGoesThroughTheCases(t *testing.T) {
+// J and K move a step into a switch's first case and out of it, never across to another case.
+func TestShiftGoesIntoAndOutOfTheFirstCase(t *testing.T) {
 	f := parse(t, `
 steps:
   - { id: m, run: ls }
@@ -247,16 +247,18 @@ steps:
 `)
 	path := "0"
 	var visited []string
-	for range 6 {
+	for range 3 {
 		path = f.Shift(path, true)
 		visited = append(visited, path)
 	}
-	want := []string{"0/case0/0", "0/case1/0", "0/case1/1", "0/else/0", "1", "1"}
+	want := []string{"0/case0/0", "1", "1"}
 	if strings.Join(visited, " ") != strings.Join(want, " ") {
 		t.Errorf("down: %v, want %v", visited, want)
 	}
-	path = f.Shift(path, false)
-	if path != "0/else/0" {
-		t.Errorf("up from below goes into the else: %s", path)
+	if path = f.Shift(path, false); path != "0/case0/0" {
+		t.Errorf("up from below goes into the first case's end: %s", path)
+	}
+	if path = f.Shift(path, false); path != "0" {
+		t.Errorf("up from the case's top leaves the switch: %s", path)
 	}
 }

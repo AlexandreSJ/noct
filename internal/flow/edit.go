@@ -2,7 +2,6 @@ package flow
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -139,9 +138,10 @@ func idFrom(name string) string {
 }
 
 // Shift moves the step at path one place down (or up) the flow as a line moves through code: past
-// a step next to it, into a block next to it (an if, a switch or a repeat), from one of a block's
-// lists to the next (an if's yes to its no, a case to the next), and out of the block at its end.
-// It returns the step's new path; at an end of the flow it stays.
+// a step next to it, into a block next to it (an if, a switch, a repeat or a parallel), at the
+// top or the end of its first list, and out of the block past either end of the list it is in;
+// never across to another of the block's lists. It returns the step's new path; at an end of the
+// flow it stays.
 func (f *Flow) Shift(path string, down bool) string {
 	parent, branch, index := SplitPath(path)
 	list := f.list(parent, branch)
@@ -157,28 +157,18 @@ func (f *Flow) Shift(path string, down bool) string {
 		if len(branches) == 0 {
 			return f.Move(path, step)
 		}
-		into, at := Path(parent, branch, next), 0
-		intoBranch := branches[0].Name
+		at := 0
 		if !down {
-			last := branches[len(branches)-1]
-			intoBranch, at = last.Name, len(last.Steps)
+			at = len(branches[0].Steps)
 		}
-		to, _ := f.MoveTo(path, into, intoBranch, at)
+		to, _ := f.MoveTo(path, Path(parent, branch, next), branches[0].Name, at)
 		return to
 	}
 	if parent == "" {
 		return path
 	}
 	outer, outerBranch, at := SplitPath(parent)
-	block, _ := f.Step(parent)
-	branches := block.Branches()
-	k := slices.IndexFunc(branches, func(b Branch) bool { return b.Name == branch })
-	switch {
-	case down && k >= 0 && k+1 < len(branches):
-		outer, outerBranch, at = parent, branches[k+1].Name, 0
-	case !down && k > 0:
-		outer, outerBranch, at = parent, branches[k-1].Name, len(branches[k-1].Steps)
-	case down:
+	if down {
 		at++
 	}
 	to, _ := f.MoveTo(path, outer, outerBranch, at)

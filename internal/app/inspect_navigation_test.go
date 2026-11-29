@@ -86,6 +86,30 @@ func TestMovingAStepSidewaysTakesItToTheOtherBranch(t *testing.T) {
 	}
 }
 
+func TestShiftSidesMoveAStepToTheOtherBranch(t *testing.T) {
+	a, p := onChart(t, branchesFlow, stepKey("1/then/0"))
+	pressDrawn(a, letter('L'))
+	if check := loadFlowSteps(t, "deploy")[1]; len(check.Then) != 1 || len(check.Else) != 2 || check.Else[0].ID != "y1" {
+		t.Fatalf("L: then %v, else %v", check.Then, check.Else)
+	}
+	pressDrawn(a, letter('H'))
+	if check := loadFlowSteps(t, "deploy")[1]; len(check.Then) != 2 || check.Then[0].ID != "y1" || p.selected != stepKey("1/then/0") {
+		t.Errorf("H: then %v, selected %q", check.Then, p.selected)
+	}
+	pressDrawn(a, letter('J'), letter('J'))
+	if steps := loadFlowSteps(t, "deploy"); len(steps) != 4 || steps[2].ID != "y1" {
+		t.Errorf("J twice left the yes for the step after the if: %v", steps)
+	}
+}
+
+func TestAOnTheEndAddsTheLastStep(t *testing.T) {
+	a, p := onChart(t, branchesFlow, endKey)
+	pressDrawn(a, letter('a'))
+	if _, picking := p.editor.(*stepPicker); !picking {
+		t.Fatalf("a on the end opened %T", p.editor)
+	}
+}
+
 func TestCCentersTheChartOnTheStep(t *testing.T) {
 	a, p := onChart(t, branchesFlow, stepKey("2"))
 	pressDrawn(a, letter('c'))

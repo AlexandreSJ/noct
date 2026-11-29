@@ -599,7 +599,10 @@ func (p *inspectPanel) openParams(f flow.Flow) {
 // function's values, are asked in a form in place of the chart.
 func (p *inspectPanel) addStep(f flow.Flow, at chartBlock) {
 	parent, branch, index := at.slot.parent, at.slot.branch, at.index
-	if !at.isInsertion() {
+	switch {
+	case at.end:
+		parent, branch, index = "", "", len(f.Steps) // after the flow's last step
+	case !at.isInsertion():
 		parent, branch, index = flow.SplitPath(at.path)
 		index++
 	}

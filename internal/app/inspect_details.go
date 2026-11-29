@@ -120,7 +120,7 @@ func (p *inspectPanel) detailLines(f flow.Flow, block chartBlock, last *flow.Res
 	case block.end:
 		return []styledLine{
 			{"The flow ends here; nothing goes after its end.", pal.panelText},
-			{"a on the last step adds one below it.", pal.panelMuted},
+			{"A step added here (a) goes last, before the end.", pal.panelMuted},
 		}
 	}
 	step, ok := f.Step(block.path)

@@ -14,10 +14,11 @@ the shortcut is `Alt` by default. How to write an entry is in
 ### Added
 
 - Each flow has a terminal of its own, and runs there one run at a time, as a program does. `r` in
-  the inspect runs the flow in it, out of sight unless it is in a pane, and the list marks the
+  the inspect runs the flow in it, out of sight while nothing shows it, and the list marks the
   flow with a spinner while it runs. `t` shows the terminal in place of the chart, and `Esc` goes
-  back to the chart; `T` puts it in a pane. Both work before a run: `r` then runs the flow in that
-  terminal, wherever it is. `S` stops the run, and `r` on a flow that still runs asks first.
+  back to the chart; `T` mirrors it in a pane, the same run, where you can answer its prompts too.
+  Both work before a run: `r` then runs the flow in that terminal, and every view of it follows.
+  `S` stops the run, and `r` on a flow that still runs asks first.
 - While a prompt, an `on_fail: ask` or a debug step waits for you, the spinner stops and `⏸`
   shows in the list, above the chart and in the terminal's status line, and noct tells you when
   the terminal is not on screen. The mark goes when you answer.
@@ -39,7 +40,7 @@ the shortcut is `Alt` by default. How to write an entry is in
   **await** step, or the end of the flow, waits for it. Each lane, pass or async step writes its
   lines after its name, works on a copy of the flow's values and gives back what it changed when
   it ends, in the order they are written; one that stops the flow stops the others. In the
-  inspect, `&` makes the selected step async, and the chart draws a parallel's lanes side by side.
+  inspect, `A` makes the selected step async, and the chart draws a parallel's lanes side by side.
 
 - `prefix` + `m` (or `shortcut` + `m`, or **move tab** in the search) moves the tab along the
   tab bar: `←`/`→` or `h`/`l` take it a place, and `Enter` or `Esc` ends. A bind of yours on
@@ -70,7 +71,9 @@ the shortcut is `Alt` by default. How to write an entry is in
   `repeat` goes into its first branch, and past the branch's end to the step after the block,
   never across to another branch; `↑` goes back the same way. `←`/`→` go from one branch to the
   one beside it (an `if`'s yes and no, a `switch`'s cases) and do nothing on the flow's own line.
-  In the move mode (`m`), `←`/`→` take the step to the branch beside.
+  `J`/`K` move a step into and out of a block the same way, never across to another branch, and
+  `H`/`L` (or `Shift` + `←`/`→`) take it to the branch beside, as `←`/`→` do in the move mode (`m`).
+- `a` on the chart's `‹ end ›` adds a step at the end of the flow; the hints say `a add`.
 - While the inspect's list has the focus, the chart's selection loses the accent color.
 - A step's retry is in its form (`e`), under its own rows, instead of on `R`.
 - The inspect has no boxes inside it: the list, the chart, the scope, the details and the

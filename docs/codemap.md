@@ -96,7 +96,8 @@ Keep this table current: add a row when you add a package or a main file, and fi
 | `internal/app/inspect_folds.go` | The inspect's areas: their first rows with the keys that fold them, folding by key or click, and dragging the edges that resize the list, the scope, an editor's help and the description |
 | `internal/app/inspect_navigation.go` | How the chart's selection moves along the flow (`chartNav`): up and down a list, into a step's first list and out past its end, left and right to the list beside; the move mode's step to the branch beside |
 | `internal/app/rules.go` | Lines in place of boxes inside a panel: a top rule with its title, the divider between areas, where they meet the pane's frame, and how a fold key is written |
-| `internal/app/flow_runs.go` | Flow runs out of sight: started by r without a pane, shown by t in the inspect, taken to a pane by T, stopped by S, marked running or waiting in the list |
+| `internal/app/flow_runs.go` | Each flow's one terminal: open before a run, run by r out of sight, shown by t in the inspect, stopped by S, marked running or waiting in the list |
+| `internal/app/flow_mirror.go` | Panes that mirror a flow's terminal (T): the same run drawn and answered there, sized where the focus is |
 | `internal/app/inspect_details.go` | The details under the inspect's chart: the selected block's kind, whole text and run, scrolled by the wheel |
 | `internal/app/flowchart.go` | Laying out and drawing a flow as a flowchart on its own canvas, and which block is where: steps with the mark and name of their kind, empty lists, the places a carried card drops at and its dashed outline; ranges and warnings marked |
 | `internal/app/triggers.go` | The daemon's trigger ticks, flows started by triggers (headless, logged, recorded), adding triggers from the inspect |

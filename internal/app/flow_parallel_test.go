@@ -31,9 +31,9 @@ func TestTheChartDrawsAParallelsLanesSideBySide(t *testing.T) {
 	}
 }
 
-func TestAmpersandMakesAStepAsyncWithAnID(t *testing.T) {
+func TestShiftAMakesAStepAsyncWithAnID(t *testing.T) {
 	a, p := onChart(t, "steps: [{run: 'make'}, {run: 'true'}]\n", stepKey("0"))
-	pressDrawn(a, letter('&'))
+	pressDrawn(a, letter('A'))
 	step := loadFlowSteps(t, "deploy")[0]
 	if !step.Async || step.ID == "" || !strings.Contains(a.notice, "runs async") {
 		t.Fatalf("async %v, id %q, notice %q", step.Async, step.ID, a.notice)
@@ -42,9 +42,9 @@ func TestAmpersandMakesAStepAsyncWithAnID(t *testing.T) {
 		t.Errorf("the card does not mark the step async:\n%s", screenText(a))
 	}
 	p.selected = stepKey("0")
-	pressDrawn(a, letter('&'))
+	pressDrawn(a, letter('A'))
 	if loadFlowSteps(t, "deploy")[0].Async {
-		t.Error("a second & did not make the step run in turn")
+		t.Error("a second A did not make the step run in turn")
 	}
 }
 

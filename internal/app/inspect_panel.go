@@ -17,11 +17,11 @@ import (
 
 const (
 	flowsListHints = "{up}{down} flow  {enter} open  {a} new  {r} run  {f} filter  {?} all keys  {tab} hide list"
-	flowStepHints  = "{up}{down}{left}{right} select  {enter} about  {a} add below  {e} edit  {r} run  {?} all keys  {tab} list"
-	flowMoveHints  = "{up}{down} move the step, in and out of blocks  {m} {enter} {esc} put it down"
+	flowStepHints  = "{up}{down}{left}{right} select  {enter} about  {a} add  {e} edit  {r} run  {?} all keys  {tab} list"
+	flowMoveHints  = "{up}{down} move the step, in and out of blocks  {left}{right} to the branch beside  {m} {enter} {esc} put it down"
 	flowPanHints   = "{up}{down}{left}{right} pan the chart  {0} center  {w} {enter} {esc} done"
 	flowRunHints   = "{esc} chart  ctrl+c stops  the keys go to the run"
-	flowGapHints   = "{up}{down}{left}{right} select  {a} add here  {r} run  {?} all keys  {tab} list"
+	flowGapHints   = "{up}{down}{left}{right} select  {a} add  {r} run  {?} all keys  {tab} list"
 	// flowsListWidth is the list of flows beside the chart, in panels wide enough for both.
 	flowsListWidth = 24
 	// panStep is how far shift+arrows move the chart.
@@ -349,7 +349,7 @@ func (p *inspectPanel) flowKey(name string, f flow.Flow) bool {
 	case "t":
 		p.showTerminal(f)
 	case "T", "shift+t":
-		p.app.flowRunInPane(f.Name)
+		p.app.mirrorTerminal(f.Name)
 	case "S", "shift+s":
 		p.app.stopFlowRun(f.Name)
 	case "v":
@@ -443,7 +443,7 @@ func (p *inspectPanel) chartKey(name string, f flow.Flow) {
 		return
 	}
 	block, selected := p.selectedBlock()
-	if selected && block.end && !slices.Contains([]string{"z", "y", "esc"}, name) {
+	if selected && block.end && !slices.Contains([]string{"z", "y", "esc", "a"}, name) {
 		p.chartViewKey(name) // the end takes no step
 		return
 	}
@@ -554,13 +554,17 @@ func (p *inspectPanel) stepKey(name string, f flow.Flow, path string) {
 		p.app.moveStep(f, path, true, p.selectMoved)
 	case "K", "shift+k":
 		p.app.moveStep(f, path, false, p.selectMoved)
+	case "H", "shift+h", "shift+left":
+		p.moveBeside(f, chartBlock{path: path}, -1)
+	case "L", "shift+l", "shift+right":
+		p.moveBeside(f, chartBlock{path: path}, 1)
 	case "m":
 		p.moving = true
 	case "x":
 		p.exportStep(f, path)
 	case "b":
 		p.app.toggleDebug(f, path)
-	case "&":
+	case "A", "shift+a":
 		p.app.toggleAsync(f, path)
 	}
 }
