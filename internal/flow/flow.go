@@ -84,6 +84,8 @@ type Step struct {
 	Timeout string `yaml:"timeout,omitempty"`
 	// Retry runs a script, run or agent step that failed again, before its on_fail.
 	Retry *Retry `yaml:"retry,omitempty"`
+	// Debug pauses a run with someone at its terminal before the step, until enter.
+	Debug bool `yaml:"debug,omitempty"`
 
 	// Switch is a template; the first of Cases whose is holds its value runs, or Else with none.
 	Switch string `yaml:"switch,omitempty"`

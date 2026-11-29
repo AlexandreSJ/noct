@@ -25,10 +25,10 @@ func (a *App) stepFormFor(f flow.Flow, path string, s flow.Step, vars []flow.Var
 	switch s.Kind() {
 	case flow.ScriptStep:
 		if sc, ok := a.scripts.Find(s.Script); ok && len(sc.Params) > 0 {
-			return scriptStepForm(sc, s), true
+			return withRetry(scriptStepForm(sc, s), s), true
 		}
 	case flow.CommandStep:
-		return commandForm(s), true
+		return withRetry(commandForm(s), s), true
 	case flow.IfStep:
 		return ifForm(s, vars), true
 	case flow.SwitchStep:
@@ -49,7 +49,7 @@ func (a *App) stepFormFor(f flow.Flow, path string, s flow.Step, vars []flow.Var
 	case flow.PrintStep:
 		return printForm(s), true
 	case flow.AgentStep:
-		return a.agentForm(s), true
+		return withRetry(a.agentForm(s), s), true
 	case flow.CallStep:
 		if fn, ok := flow.Find(a.functions, s.Call); ok && len(fn.Params) > 0 {
 			return callForm(fn, s), true

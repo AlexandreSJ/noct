@@ -76,6 +76,8 @@ Encadear scripts num editor visual (ver [fluxos.md](fluxos.md)).
 
 **Expressões no lugar de `{{ }}` (pedido do mantenedor, 2026-11-25; ADR-074, na mesma branch).** `if`, `until`, `switch` e `each` são expressões com nomes soltos (`login == expected and not ok`), operadores, lambdas e funções, num parser próprio (`internal/expr`); os textos leem `$nome`, `$f(…)` e `${…}`; `{{ }}` sai dos fluxos, sem compatibilidade, e `params:` vira `variables:`. Falta decidir os scripts, que mantêm `params` e `{{quote .nome}}`.
 
+**Execuções fora de vista, debug e o inspect sem caixas (pedido do mantenedor, 2026-11-27; ADR-077, na branch `feat/background-runs-debug`).** `r` roda o fluxo sem painel, `t` mostra a execução no lugar do fluxograma e `O` a leva para um painel; `d` marca um passo que pausa a execução até `Enter`; `R` testa e o retry vai para o formulário do passo; as áreas do inspect se separam por linhas, dobram com um clique e os detalhes têm a altura arrastável. Depois: passos assíncronos (`async` em `call`/`run`/`script` e `await`, com `parallel` por cima), sobre a execução fora de vista.
+
 **Pronto quando:** um teste de ponta a ponta com várias etapas é montado sem editar YAML à mão, roda sozinho por cron, para no passo certo em caso de falha, e a execução de ontem é encontrada pelo calendário.
 
 ## Fase 3 — IA (MCP)

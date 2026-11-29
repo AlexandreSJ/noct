@@ -44,12 +44,12 @@ func TestInspectTestsARangeOfSteps(t *testing.T) {
 	saveFlow(t, "trio", threeSteps)
 	pressDrawn(a, prefixPress, letter('i'), tabPress)
 	inspect := a.currentTab().focused
-	pressDrawn(a, shiftDownPress, letter('t'))
+	pressDrawn(a, shiftDownPress, letter('X'))
 	if got := l.last(t).argv[1:]; !slices.Equal(got, []string{"flow", "run", "trio", "--steps", "0..1"}) {
 		t.Fatalf("t on a range ran %v", got)
 	}
 	a.focusPane(a.currentTab(), inspect) // the test's run took the focus
-	pressDrawn(a, escPress, letter('t'))
+	pressDrawn(a, escPress, letter('X'))
 	a.focusPane(a.currentTab(), inspect)
 	if got := l.last(t).argv[1:]; !slices.Equal(got, []string{"flow", "run", "trio", "--steps", "1"}) {
 		t.Errorf("t after esc ran %v", got)
@@ -133,7 +133,7 @@ func TestRangeEndsWithItsFlow(t *testing.T) {
 	p.focusChart = false // back to the list without esc, as a click on it does
 	pressDrawn(a, downPress, enterPress)
 	p.selected = stepKey("1") // as a click on the step does
-	pressDrawn(a, letter('t'))
+	pressDrawn(a, letter('X'))
 	if got := l.last(t).argv[1:]; !slices.Equal(got, []string{"flow", "run", "b-trio", "--steps", "1"}) {
 		t.Errorf("t in the other flow ran %v", got)
 	}

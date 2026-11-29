@@ -15,6 +15,12 @@ import (
 
 // runEnded tells that the run in pane id ended, unless it shows on screen.
 func (a *App) runEnded(id layout.PaneID, name string, code int) {
+	if run := a.flowRunOf(id); run != nil {
+		run.waiting = false
+		if a.flowRunShown(run) {
+			return
+		}
+	}
 	if a.inSight(id) {
 		return
 	}

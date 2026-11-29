@@ -215,6 +215,7 @@ func (x *running) runStep(s Step, path string) bool {
 	if x.Progress != nil {
 		x.Progress(path)
 	}
+	x.pause(s)
 	switch s.Kind() {
 	case ScriptStep, CommandStep:
 		return x.runCommand(s, path)

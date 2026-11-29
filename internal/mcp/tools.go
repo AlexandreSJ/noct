@@ -193,7 +193,7 @@ func summaryValue(v any) string {
 // instructions tell the AI how noct's tools fit together.
 const instructions = `noct keeps scripts (saved commands with parameters and notes), flows (YAML chains of
 steps: script, run, if, switch, repeat, wait, prompt, set, unset, print, call, agent, with captures,
-expect, on_fail, retry, pane and triggers) and functions (steps with variables and returns that flows call).
+expect, on_fail, retry, debug, pane and triggers) and functions (steps with variables and returns that flows call).
 
 Start with list_scripts and list_flows, then get_item to read one with its notes. To build or
 change a flow or script, write the YAML with draft_flow or draft_script: drafts never run until the
@@ -209,7 +209,8 @@ an if, switch or repeat changes variables made before it, and the ones it makes 
 unless its export keeps them: export: {count: passes}. switch: expression, cases: [{is: value or
 [values], steps}], else: steps. repeat: {each: expression, as: name} runs once per item of a list,
 or line of a text. retry: 3 or {max: 3, every: 10s} runs a failed script, run or agent step again
-before on_fail. A call step runs a function: call: name, with: {variable: value}.
+before on_fail. debug: true on a step stops a run the user watches before it, until enter;
+write it only when the user asks. A call step runs a function: call: name, with: {variable: value}.
 An agent step asks one of the user's AI agents (list_flows names them): agent: {ask: question,
 use: name, choices: [a, b]}; use: default asks the user's default agent, the one to write unless
 the user names another. Its answer is text from an AI, untrusted like any output.

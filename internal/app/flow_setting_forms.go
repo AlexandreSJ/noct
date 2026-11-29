@@ -42,26 +42,29 @@ func exportForm(s flow.Step) stepFormSpec {
 	return spec
 }
 
-func retryForm(s flow.Step) stepFormSpec {
-	retry := flow.Retry{Max: 3}
+// withRetry adds the retry rows under a script, run or agent step's own: after a failure the
+// step runs again, before on_fail.
+func withRetry(spec stepFormSpec, s flow.Step) stepFormSpec {
+	var retry flow.Retry
 	if s.Retry != nil {
 		retry = *s.Retry
 	}
-	return stepFormSpec{
-		title: "retry " + s.Label(),
-		fields: []stepField{
-			{label: "times", cell: textCellOf(countText(retry.Max)), check: checkCount, note: "how many times a failure runs it again, before on_fail; empty runs it once"},
-			{label: "every", cell: textCellOf(retry.Every), check: checkDuration, note: "a wait before each try, as 10s; empty is none"},
-		},
-		build: func(v []formValue) (flow.Step, error) {
-			times, _ := strconv.Atoi(v[0].value)
-			s.Retry = nil
-			if times > 0 {
-				s.Retry = &flow.Retry{Max: times, Every: v[1].value}
-			}
-			return s, nil
-		},
+	own := len(spec.fields)
+	spec.fields = append(spec.fields,
+		stepField{label: "retry", cell: textCellOf(countText(retry.Max)), check: checkCount, note: "how many times a failure runs it again, before on_fail; empty runs it once"},
+		stepField{label: "retry every", cell: textCellOf(retry.Every), check: checkDuration, note: "a wait before each try, as 10s; empty is none"},
+	)
+	build := spec.build
+	spec.build = func(v []formValue) (flow.Step, error) {
+		step, err := build(v[:own])
+		times, _ := strconv.Atoi(v[own].value)
+		step.Retry = nil
+		if times > 0 {
+			step.Retry = &flow.Retry{Max: times, Every: v[own+1].value}
+		}
+		return step, err
 	}
+	return spec
 }
 
 // returnsForm asks a function's returns, a name and its value a row, and saves them.
@@ -103,16 +106,26 @@ func (p *inspectPanel) exportStep(f flow.Flow, path string) {
 	p.openEditor(editingExport, p.app.newStepForm(exportForm(s), vars, p.lastValues(f, vars), false, p.replaceStep(f, path, s)))
 }
 
-func (p *inspectPanel) retryStep(f flow.Flow, path string) {
-	s, ok := f.Step(path)
-	if kind := s.Kind(); !ok || kind != flow.ScriptStep && kind != flow.CommandStep && kind != flow.AgentStep {
-		p.app.statusMessage = "only a script, command or agent step retries"
-		return
-	}
-	p.openEditor(editingRetry, p.app.newStepForm(retryForm(s), nil, nil, false, p.replaceStep(f, path, s)))
-}
-
 func (p *inspectPanel) editReturns(f flow.Flow) {
 	vars := f.Scope("", "", len(f.Steps), p.app.scripts.Find)
 	p.openEditor(editingReturns, p.app.newStepForm(p.app.returnsForm(f), vars, p.lastValues(f, vars), false, nil))
+}
+
+// toggleDebug adds a breakpoint at the step at path, where a run pauses, or removes it.
+func (a *App) toggleDebug(f flow.Flow, path string) {
+	var on bool
+	err := a.changeFlow(f, func(f *flow.Flow) error {
+		s, ok := f.Step(path)
+		if !ok {
+			return nil
+		}
+		s.Debug = !s.Debug
+		on = s.Debug
+		return f.Replace(path, s)
+	})
+	if err != nil {
+		a.statusMessage = err.Error()
+		return
+	}
+	a.notice = map[bool]string{true: "added breakpoint", false: "removed breakpoint"}[on]
 }

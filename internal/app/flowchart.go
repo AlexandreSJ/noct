@@ -532,7 +532,14 @@ func kindShown(step flow.Step) flow.Kind {
 
 // boxTitle is a step's name after the mark of its kind, with how it went in the last run.
 func (s chartStyle) boxTitle(step flow.Step, path string) string {
-	return s.boxMarks(path) + stepKinds[step.Kind()].mark + step.Label()
+	return s.boxMarks(path) + debugMark(step) + stepKinds[step.Kind()].mark + step.Label()
+}
+
+func debugMark(step flow.Step) string {
+	if step.Debug {
+		return "◆ "
+	}
+	return ""
 }
 
 // cardTitle cuts a card's title with "…" where the name of its kind starts.
@@ -758,7 +765,7 @@ func (s chartStyle) drawRepeat(c *flowChart, n *chartNode, x, y int) {
 	// Only the frame's title row selects the repeat: inside it are its own steps.
 	c.blocks = append(c.blocks, chartBlock{key: key, path: n.path, rect: image.Rect(x, y, x+n.w, y+1)})
 	line, title := s.frameStyles(key, n.path)
-	drawCard(c.canvas, rect, s.cardTitle(s.boxMarks(n.path)+s.repeatTitle(n.step), kindShown(n.step), rect.Dx()), line, title)
+	drawCard(c.canvas, rect, s.cardTitle(s.boxMarks(n.path)+debugMark(n.step)+s.repeatTitle(n.step), kindShown(n.step), rect.Dx()), line, title)
 	s.drawKind(c, rect, kindShown(n.step))
 	setRune(c.canvas, x+n.w-1, y+1, arrowUp, line) // the way back, up the frame's side
 	body := n.children[0]
@@ -891,6 +898,23 @@ func (c *flowChart) block(key string) (chartBlock, bool) {
 }
 
 // blit shows the part of the chart that starts at pan in area.
+// text is the chart as drawn, a line per row without the spaces that end it.
+func (c *flowChart) text() string {
+	var out strings.Builder
+	for y := range c.size.Y {
+		var row strings.Builder
+		for x := range c.size.X {
+			if cell := c.canvas.CellAt(x, y); cell != nil && cell.Content != "" {
+				row.WriteString(cell.Content)
+			} else if cell == nil || cell.Width != 0 {
+				row.WriteString(" ")
+			}
+		}
+		out.WriteString(strings.TrimRight(row.String(), " ") + "\n")
+	}
+	return strings.TrimRight(out.String(), "\n") + "\n"
+}
+
 func (c *flowChart) blit(screen uv.Screen, area image.Rectangle, pan image.Point) {
 	for y := area.Min.Y; y < area.Max.Y; y++ {
 		for x := area.Min.X; x < area.Max.X; x++ {

@@ -35,7 +35,7 @@ func TestTheInspectOpensAgainAsItWasLeft(t *testing.T) {
 	a.size = image.Pt(140, 40)
 	saveFlow(t, "deploy", "steps: [{wait: 5s}, {wait: 6s}]\n")
 	p := openInspectOn(t, a)
-	pressDrawn(a, tabPress, letter('s'), letter('v'))
+	pressDrawn(a, tabPress, letter('s'), letter('d'))
 	p.selected = stepKey(flow.Path("", "", 1))
 	selected := p.selected
 	pressDrawn(a, letter('e'))

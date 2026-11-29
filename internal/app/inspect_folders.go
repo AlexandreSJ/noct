@@ -242,6 +242,8 @@ func (p *inspectPanel) listMouse(event uv.MouseEvent, point image.Point) bool {
 		p.listDrag = nil
 		if drag.moved {
 			p.drop(drag.key, point)
+		} else {
+			p.focusChart, p.listHidden = true, true // a flow clicked opens, as enter does
 		}
 		return true
 	}

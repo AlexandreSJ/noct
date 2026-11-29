@@ -29,6 +29,9 @@ func (a *App) openRequestedPane(c connection) {
 		return
 	}
 	t, near := a.tabOfPane(layout.PaneID(req.Near))
+	if t == nil && a.flowRunOf(layout.PaneID(req.Near)) != nil && a.currentTab() != nil {
+		t = a.currentTab() // a run out of sight opens its steps' panes where the user is
+	}
 	if t == nil {
 		a.openEmptyTab()
 		t, near = a.currentTab(), 0
@@ -36,11 +39,11 @@ func (a *App) openRequestedPane(c connection) {
 	start := a.requestedPaneStarter(req, answer)
 	var err error
 	if t.isEmpty() {
-		if err = a.openFirstPane(t, start); err != nil {
+		if err = a.openFirstPane(t, a.newPaneID(), start); err != nil {
 			a.session.removeTabIfEmpty(t)
 		}
 	} else {
-		err = a.openPanelBeside(t, orTile(t, near), start)
+		err = a.openPanelBeside(t, orTile(t, near), a.newPaneID(), start)
 	}
 	switch {
 	case err != nil:
@@ -90,6 +93,10 @@ func (a *App) requestedPaneStarter(req *ipc.PaneRequest, answer func(ipc.Exit)) 
 // showPane brings a flow's run to the screen and focuses it, for a prompt that waits for the
 // user's answer there.
 func (a *App) showPane(args paneArgs) error {
+	if run := a.flowRunOf(layout.PaneID(args.Pane)); run != nil {
+		a.flowRunWaits(run)
+		return nil
+	}
 	s, t := a.paneOwner(layout.PaneID(args.Pane))
 	if t == nil {
 		return fmt.Errorf("there is no pane %d", args.Pane)

@@ -68,8 +68,12 @@ func variableName(v flow.Variable) string {
 // the step selected.
 func (p *inspectPanel) drawScope(screen uv.Screen, area image.Rectangle, f flow.Flow, r *flow.Result) {
 	pal := &p.app.palette
-	drawFrame(screen, area, "scope", pal.unfocusedFrame, pal.panelHeading)
-	inner := area.Inset(1)
+	line := pal.unfocusedFrame
+	drawDivider(screen, area.Min.X, area.Min.Y, area.Max.Y, line)
+	p.edge("scope", image.Rect(area.Min.X, area.Min.Y, area.Min.X+1, area.Max.Y))
+	_, key := p.drawHeader(screen, area.Min.X+1, area.Max.X, area.Min.Y, "scope", "s", pal.panelHeading)
+	p.fold("scope", key)
+	inner := image.Rect(area.Min.X+1, area.Min.Y+1, area.Max.X, area.Max.Y)
 	block, ok := p.selectedBlock()
 	if !ok {
 		return

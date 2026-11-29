@@ -464,6 +464,18 @@ ran before it, or accept the warning on purpose.
   continue or stop. A run with no terminal to ask (started by a trigger) stops, so do not rely on
   `ask` in flows that run by themselves.
 
+### Stopping before a step
+
+```yaml
+- id: deploy
+  run: ./deploy.sh $env
+  debug: true             # a breakpoint, on any step; b in the inspect sets it
+```
+
+- A run with someone at its terminal stops before the step, shows what it is about to run and
+  the values it reads, and goes on with Enter. A run by a trigger, or with no terminal, does not
+  stop. Leave it out of a flow unless you want it to stop there.
+
 ### Timeouts
 
 ```yaml

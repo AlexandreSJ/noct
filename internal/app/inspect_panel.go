@@ -20,6 +20,7 @@ const (
 	flowStepHints  = "{up}{down}{left}{right} select  {enter} about  {a} add below  {e} edit  {r} run  {?} all keys  {tab} list"
 	flowMoveHints  = "{up}{down} move the step, in and out of blocks  {m} {enter} {esc} put it down"
 	flowPanHints   = "{up}{down}{left}{right} pan the chart  {0} center  {w} {enter} {esc} done"
+	flowRunHints   = "{esc} chart  ctrl+c stops  the keys go to the run"
 	flowGapHints   = "{up}{down}{left}{right} select  {a} add here  {r} run  {?} all keys  {tab} list"
 	// flowsListWidth is the list of flows beside the chart, in panels wide enough for both.
 	flowsListWidth = 24
@@ -38,6 +39,16 @@ type inspectPanel struct {
 	rowKey     string
 	focusChart bool
 	listHidden bool
+	// showRun shows the flow's run out of sight in place of the chart (t), while it has one.
+	showRun bool
+	// runArea is where the run's terminal is, from the panel's top left.
+	runArea image.Rectangle
+	// folds are where a click folds or unfolds an area, by the area, and edges where a drag
+	// resizes one; from the panel's top left.
+	folds, edges map[string]image.Rectangle
+	resizing     *areaResize
+	// The areas' sizes as dragged, 0 for their own: the details' rows, the others' columns.
+	detailsRows, listWidth, scopeWidth, helpWidth int
 	// anchor is the step a range started at with shift, or "" for the selected step alone.
 	anchor    string
 	showScope bool
@@ -261,14 +272,13 @@ func (p *inspectPanel) closeDone(editor inspectEditor) {
 }
 
 // panelKey runs the keys of the whole panel, list and chart alike, and tells whether name was
-// one; hasFlow tells a flow is selected.
-func (p *inspectPanel) panelKey(name string, hasFlow bool) bool {
+// one.
+func (p *inspectPanel) panelKey(name string) bool {
 	switch name {
 	case "ctrl+d":
 		p.close()
 	case "tab", "shift+tab":
-		p.listHidden = !p.listHidden && hasFlow
-		p.focusChart = p.listHidden
+		p.toggleFold("list")
 	case "?":
 		p.app.showContextKeys("flows", "inspect keys",
 			"enter or space opens a directory of the list; h closes it, or goes up to the directory it is in",
@@ -287,12 +297,16 @@ func (p *inspectPanel) SendKey(key uv.KeyPressEvent) {
 		p.editorKey(key)
 		return
 	}
+	if run := p.shownRun(); run != nil {
+		p.runKey(run, key)
+		return
+	}
 	if p.filterKey(key) {
 		return
 	}
 	name := key.String()
 	f, _, ok := p.current()
-	if p.panelKey(name, ok) {
+	if p.panelKey(name) {
 		return
 	}
 	if row, _, selected := p.selectedRow(); selected && row.entry == nil && !p.focusChart {
@@ -315,7 +329,7 @@ func (p *inspectPanel) SendKey(key uv.KeyPressEvent) {
 // flowKey runs the keys that act on the selected flow, the list's and the chart's alike, and
 // tells whether name was one.
 func (p *inspectPanel) flowKey(name string, f flow.Flow) bool {
-	if f.Function && slices.Contains([]string{"r", "p", "T", "shift+t"}, name) && !(name == "r" && p.paramsSelected()) {
+	if f.Function && slices.Contains([]string{"r", "p", "R", "shift+r", "T", "shift+t", "S", "shift+s"}, name) && !(name == "r" && p.paramsSelected()) {
 		p.app.notice = "function " + f.Name + " runs when a flow calls it; a call step in a flow does"
 		return true
 	}
@@ -328,9 +342,19 @@ func (p *inspectPanel) flowKey(name string, f flow.Flow) bool {
 		p.app.runFlow(f)
 	case "p":
 		p.app.openFlowForm(f, p.app.flowValues(f))
+	case "t":
+		p.toggleRun(f)
+	case "T", "shift+t":
+		p.app.flowRunInPane(f)
+	case "S", "shift+s":
+		p.app.stopFlowRun(f.Name)
+	case "v":
+		p.openParams(f)
+	case "C", "shift+c":
+		p.copyChart(f)
 	case "E":
 		p.app.editFlowFile(f)
-	case "T", "shift+t":
+	case "R", "shift+r":
 		p.app.addTrigger(f)
 	case "P", "shift+p":
 		p.app.promoteFlow(f)
@@ -379,7 +403,9 @@ func (p *inspectPanel) listKey(name string, f flow.Flow) {
 		if row, _, ok := p.selectedRow(); ok {
 			p.organizeKey(name, row)
 		}
-	case "enter", "right", "l":
+	case "enter":
+		p.focusChart, p.listHidden = true, true
+	case "right", "l":
 		p.focusChart = true
 	case "o":
 		p.toggleTriggers(f)
@@ -413,7 +439,7 @@ func (p *inspectPanel) chartKey(name string, f flow.Flow) {
 		return
 	}
 	block, selected := p.selectedBlock()
-	if selected && block.end && !slices.Contains([]string{"z", "y", "esc", "s", "v"}, name) {
+	if selected && block.end && !slices.Contains([]string{"z", "y", "esc", "s", "d"}, name) {
 		p.chartViewKey(name) // the end takes no step
 		return
 	}
@@ -428,12 +454,12 @@ func (p *inspectPanel) chartKey(name string, f flow.Flow) {
 		if selected && !block.isInsertion() {
 			p.extendRange(f, block.path, map[string]int{"shift+up": -1, "shift+down": 1}[name])
 		}
-	case "t":
+	case "X", "shift+x":
 		p.testSelection(f, block, selected)
 	case "s":
-		p.showScope = !p.showScope
-	case "v":
-		p.hideDetails = !p.hideDetails
+		p.toggleFold("scope")
+	case "d":
+		p.toggleFold("details")
 	case "enter", "space", "e":
 		if selected {
 			p.openBlock(name, f, block)
@@ -530,8 +556,8 @@ func (p *inspectPanel) stepKey(name string, f flow.Flow, path string) {
 		p.moving = true
 	case "x":
 		p.exportStep(f, path)
-	case "R", "shift+r":
-		p.retryStep(f, path)
+	case "b":
+		p.app.toggleDebug(f, path)
 	}
 }
 
@@ -762,6 +788,10 @@ func (p *inspectPanel) centerPan() {
 func (p *inspectPanel) Draw(screen uv.Screen, area uv.Rectangle) {
 	pal := &p.app.palette
 	p.origin = area.Min
+	p.folds, p.edges = map[string]image.Rectangle{}, map[string]image.Rectangle{}
+	if p.app.flowRunning() {
+		p.app.keepFlowing() // the list's spinner turns
+	}
 	hints := p.hints()
 	if p.editor != nil {
 		hints = hintsInOneRow(hints, area.Dx()-1)
@@ -775,8 +805,8 @@ func (p *inspectPanel) Draw(screen uv.Screen, area uv.Rectangle) {
 	if !ok && p.filter.on() {
 		p.chart, p.chartArea, p.details = nil, image.Rectangle{}, image.Rectangle{}
 		list := body // as the list alone shows: nothing matches, so there is no chart beside it
-		if body.Dx() >= flowsListWidth+40 {
-			list.Max.X = body.Min.X + flowsListWidth
+		if body.Dx() >= p.listCols()+40 {
+			list.Max.X = body.Min.X + p.listCols()
 		}
 		p.list = p.drawFlows(screen, list).Sub(area.Min)
 		return
@@ -790,8 +820,9 @@ func (p *inspectPanel) Draw(screen uv.Screen, area uv.Rectangle) {
 	list, chartArea := image.Rectangle{}, body
 	switch {
 	case p.listHidden:
-	case body.Dx() >= flowsListWidth+40:
-		list = image.Rect(body.Min.X, body.Min.Y, body.Min.X+flowsListWidth, body.Max.Y)
+	case body.Dx() >= leastListWidth+leastChartWidth:
+		width := min(p.listCols(), body.Dx()-leastChartWidth)
+		list = image.Rect(body.Min.X, body.Min.Y, body.Min.X+width, body.Max.Y)
 		chartArea.Min.X = list.Max.X
 	case !p.focusChart:
 		list, chartArea = body, image.Rectangle{}
@@ -802,6 +833,18 @@ func (p *inspectPanel) Draw(screen uv.Screen, area uv.Rectangle) {
 	}
 	if chartArea.Empty() {
 		p.chart, p.chartArea, p.details = nil, image.Rectangle{}, image.Rectangle{}
+		return
+	}
+	if !list.Empty() {
+		drawDivider(screen, chartArea.Min.X, chartArea.Min.Y, chartArea.Max.Y, pal.unfocusedFrame)
+		p.edge("list", image.Rect(chartArea.Min.X, chartArea.Min.Y, chartArea.Min.X+1, chartArea.Max.Y))
+		chartArea.Min.X++
+	}
+	p.runArea = image.Rectangle{}
+	if run := p.shownRun(); run != nil {
+		p.chart, p.chartArea, p.details = nil, image.Rectangle{}, image.Rectangle{}
+		p.drawRun(screen, chartArea, f, run)
+		p.runArea = p.runArea.Sub(area.Min)
 		return
 	}
 	if floating, ok := p.editor.(floatingEditor); ok {
@@ -830,6 +873,9 @@ func (p *inspectPanel) Draw(screen uv.Screen, area uv.Rectangle) {
 func (p *inspectPanel) hints() string {
 	if p.editor != nil {
 		return p.app.hint("flow-editor", p.editor.hints())
+	}
+	if p.shownRun() != nil {
+		return p.app.hint("flows", flowRunHints)
 	}
 	if !p.focusChart {
 		return p.app.hint("flows", flowsListHints)
@@ -867,10 +913,15 @@ func (p *inspectPanel) frameStyles(focused bool) (uv.Style, uv.Style) {
 // drawFlows lists the flows in a frame, each with how its last run went, and returns where the
 // rows are.
 func (p *inspectPanel) drawFlows(screen uv.Screen, area image.Rectangle) image.Rectangle {
-	line, title := p.frameStyles(!p.focusChart)
-	drawFrame(screen, area, "flows", line, title)
-	inner := area.Inset(1)
 	pal := &p.app.palette
+	nameStyle := pal.panelHeading
+	if !p.focusChart {
+		nameStyle = pal.focusedTitle
+	}
+	name, key := p.drawHeader(screen, area.Min.X, area.Max.X, area.Min.Y, "flows", "tab", nameStyle)
+	p.fold("list-title", name)
+	p.fold("list", key)
+	inner := image.Rect(area.Min.X, area.Min.Y+1, area.Max.X, area.Max.Y)
 	if p.filter.on() && inner.Dy() > 2 {
 		kept := filterCount(len(p.shown()), len(p.entries()))
 		p.filter.draw(screen, inner.Min.X+1, inner.Min.Y, inner.Max.X, kept, pal)
@@ -914,15 +965,22 @@ func (p *inspectPanel) flowRowStyle(selected bool) uv.Style {
 
 // flowListMarks tell how a flow's last run went, whether it is a draft and whether a trigger
 // starts it; a function is marked ƒ.
-func flowListMarks(f flow.Flow, enabled map[string]bool) string {
+func flowListMarks(f flow.Flow, enabled map[string]bool, run *flowRun) string {
 	if f.Function {
 		return map[bool]string{true: "✗ ", false: "ƒ "}[f.Problem != nil]
 	}
 	mark := "  "
-	if f.Problem != nil {
+	switch {
+	case run != nil && run.waiting:
+		mark = "⏸ "
+	case run != nil && run.view.running:
+		mark = spinnerAt(time.Now()) + " "
+	case f.Problem != nil:
 		mark = "✗ "
-	} else if r, ran := flow.LastResult(flow.ResultsDir(), f.Name); ran {
-		mark = map[bool]string{true: "✓ ", false: "✗ "}[r.OK]
+	default:
+		if r, ran := flow.LastResult(flow.ResultsDir(), f.Name); ran {
+			mark = map[bool]string{true: "✓ ", false: "✗ "}[r.OK]
+		}
 	}
 	if f.Draft {
 		mark += "✎ "
@@ -933,27 +991,25 @@ func flowListMarks(f flow.Flow, enabled map[string]bool) string {
 	return mark
 }
 
-// drawFlowChart frames the flow's chart, under its description and last run.
+// drawFlowChart draws the flow's chart, under its description and last run.
 func (p *inspectPanel) drawFlowChart(screen uv.Screen, area image.Rectangle, f flow.Flow) {
 	pal := &p.app.palette
-	about := f.Name
-	if f.Description != "" {
-		about += " · " + f.Description
-	}
 	last := p.result(f)
 	p.warnings = nil
 	if f.Problem == nil {
 		p.warnings = f.Warnings(p.app.scripts.Find)
 	}
-	if p.showScope && area.Dx() >= scopeWidth+30 {
-		scope := image.Rect(area.Max.X-scopeWidth, area.Min.Y, area.Max.X, area.Max.Y)
+	if p.showScope && area.Dx() >= leastSideWidth+leastChartWidth {
+		width := min(p.scopeCols(), area.Dx()-leastChartWidth)
+		scope := image.Rect(area.Max.X-width, area.Min.Y, area.Max.X, area.Max.Y)
 		area.Max.X = scope.Min.X
 		defer p.drawScope(screen, scope, f, last) // after the chart, which finds the selection
 	}
-	line, title := p.frameStyles(p.focusChart)
-	drawFrame(screen, area, about, line, title)
-	area = area.Inset(1)
-	drawText(screen, area.Min.X+1, area.Min.Y, area.Max.X, p.chartInfoText(f, last), pal.panelMuted)
+	info := p.chartInfoText(f, last)
+	if f.Description != "" {
+		info = f.Description + "  " + info
+	}
+	p.drawChartTop(screen, area, info)
 	canvasArea := image.Rect(area.Min.X, area.Min.Y+1, area.Max.X, area.Max.Y)
 	if f.Problem != nil {
 		drawText(screen, area.Min.X+1, canvasArea.Min.Y, area.Max.X, "✗ "+f.Problem.Error(), pal.status)
@@ -972,7 +1028,11 @@ func (p *inspectPanel) drawFlowChart(screen uv.Screen, area image.Rectangle, f f
 // triggers.
 func (p *inspectPanel) chartInfoText(f flow.Flow, last *flow.Result) string {
 	info := p.runText(last) + fmt.Sprintf("  zoom %d/%d", p.zoom+1, len(boxWidths))
-	if _, running := flow.ReadProgress(flow.ResultsDir(), f.Name); running && !f.Function {
+	run := p.app.flowRuns[f.Name]
+	switch _, running := flow.ReadProgress(flow.ResultsDir(), f.Name); {
+	case run != nil && !f.Function:
+		info = runStateText(run) + fmt.Sprintf("  zoom %d/%d", p.zoom+1, len(boxWidths))
+	case running && !f.Function:
 		info = "running now ▶" + fmt.Sprintf("  zoom %d/%d", p.zoom+1, len(boxWidths))
 	}
 	if f.Function {
@@ -1047,6 +1107,9 @@ func (p *inspectPanel) runText(r *flow.Result) string {
 // RowAt is what a click under point works: in an editor, its cell, button, option or item, or
 // else the row of the flows' list, which lights under the mouse.
 func (p *inspectPanel) RowAt(point image.Point) (image.Rectangle, bool, bool) {
+	if name := p.foldAt(point); name != "" {
+		return p.folds[name], false, true
+	}
 	if p.editor != nil {
 		rect, focused, ok := p.editor.hitAt(point.Add(p.origin))
 		return rect.Sub(p.origin), focused, ok
@@ -1063,18 +1126,21 @@ func (p *inspectPanel) RowAt(point image.Point) (image.Rectangle, bool, bool) {
 
 // WantsMouseAt takes the mouse over the list and the chart.
 func (p *inspectPanel) WantsMouseAt(point image.Point) bool {
-	return point.In(p.list) || point.In(p.chartArea) || point.In(p.details) || p.editor != nil && point.In(p.editorArea)
+	return p.foldAt(point) != "" || areaAt(p.edges, point) != "" || p.resizing != nil || point.In(p.list) || point.In(p.chartArea) || point.In(p.details) || p.editor != nil && point.In(p.editorArea)
 }
 
 // SendMouse selects the flow or the block clicked; a double click on a step tells what it does.
 // Dragging the chart moves it, and the wheel scrolls it (with shift, across).
 func (p *inspectPanel) SendMouse(event uv.MouseEvent) {
+	m := event.Mouse()
+	point := image.Pt(m.X, m.Y)
+	if p.foldMouse(event, point) {
+		return
+	}
 	if p.editor != nil {
 		p.editorMouse(event)
 		return
 	}
-	m := event.Mouse()
-	point := image.Pt(m.X, m.Y)
 	if p.listMouse(event, point) {
 		return
 	}
@@ -1227,6 +1293,10 @@ func (p *inspectPanel) clickChart(point image.Point) {
 
 func (p *inspectPanel) Resize(pty.Size) {}
 func (p *inspectPanel) Paste(text string) {
+	if run := p.shownRun(); run != nil {
+		run.view.Paste(text)
+		return
+	}
 	if p.editor != nil {
 		p.editor.paste(text)
 	}
@@ -1234,9 +1304,27 @@ func (p *inspectPanel) Paste(text string) {
 func (p *inspectPanel) Close() {}
 
 func (p *inspectPanel) Cursor() (uv.Position, bool) {
+	if run := p.shownRun(); run != nil {
+		if at, ok := run.view.Cursor(); ok {
+			return at.Add(p.runArea.Min), true
+		}
+	}
 	return image.Point{}, false
 }
 
+// Title names the flow selected, the frame being the inspect's only title.
 func (p *inspectPanel) Title() string {
+	if f, _, ok := p.current(); ok {
+		return f.Name
+	}
 	return "inspect"
+}
+
+// copyChart copies the flow's whole chart, as drawn at the zoom shown, to the clipboard.
+func (p *inspectPanel) copyChart(f flow.Flow) {
+	if p.chart == nil {
+		p.layoutFlowChart(f, p.result(f))
+	}
+	p.app.copyToClipboard(p.chart.text())
+	p.app.notice = "the chart of " + f.Name + " is on the clipboard"
 }

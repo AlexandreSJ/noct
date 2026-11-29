@@ -15,7 +15,6 @@ const (
 	editingStep    = "step"
 	editingAdd     = "add"
 	editingExport  = "export"
-	editingRetry   = "retry"
 	editingReturns = "returns"
 )
 
@@ -33,6 +32,7 @@ func (p *inspectPanel) savedState() *saved.InspectState {
 	s := &saved.InspectState{
 		Selected: p.selected, Chart: p.focusChart, ListHidden: p.listHidden, Scope: p.showScope,
 		HideDetails: p.hideDetails, HelpHidden: p.helpHidden, Zoom: p.zoom,
+		DetailsRows: p.detailsRows, ListWidth: p.listWidth, ScopeWidth: p.scopeWidth, HelpWidth: p.helpWidth,
 	}
 	switch {
 	case p.reopen != nil:
@@ -53,6 +53,8 @@ func (p *inspectPanel) restoreState(s *saved.InspectState, filter string) {
 	}
 	p.selected, p.focusChart, p.listHidden, p.showScope = s.Selected, s.Chart, s.ListHidden, s.Scope
 	p.hideDetails, p.helpHidden = s.HideDetails, s.HelpHidden
+	p.detailsRows, p.listWidth = max(s.DetailsRows, 0), max(s.ListWidth, 0)
+	p.scopeWidth, p.helpWidth = max(s.ScopeWidth, 0), max(s.HelpWidth, 0)
 	p.zoom = min(max(s.Zoom, 0), len(boxWidths)-1)
 	if s.Editing != "" {
 		p.reopen = s
@@ -77,8 +79,6 @@ func (p *inspectPanel) reopenEditor(f flow.Flow) {
 		p.editStepForm(f, block.path)
 	case s.Editing == editingExport && onStep:
 		p.exportStep(f, block.path)
-	case s.Editing == editingRetry && onStep:
-		p.retryStep(f, block.path)
 	}
 	if d, ok := p.editor.(draftEditor); ok && s.Draft != nil {
 		applyDraft(d, s.Draft)

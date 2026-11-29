@@ -13,6 +13,24 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 ### Added
 
+- A flow run goes on out of sight: `r` in the inspect runs it without opening a pane, and the list
+  marks it with a spinner while it runs and with `⏸` while a prompt, an `on_fail: ask` or a debug
+  step waits for you, which noct also tells you. `t` shows the run's terminal in place of the
+  chart, where you answer it, and `Esc` goes back to the chart. `T` shows the run in a pane, or
+  starts one there when the flow is not running, and `S` stops it. `r` on a flow that still runs
+  asks first, and the run before goes to a pane.
+- `b` on a step adds a breakpoint (`debug: true` in the YAML, `◆` on its card): a run with you
+  at its terminal stops before the step, shows in the full view what it is about to run and the
+  values it reads, and goes on with `Enter`. Runs by a trigger or by an AI do not stop.
+- The inspect's areas fold and unfold with a click on the key at the right of their first row,
+  the one that folds them from the keyboard (`[ tab ]` for the list, `[ s ]` for the scope,
+  `[ d ]` for the description under the chart), which stays where it is while folded. A click on
+  **flows** focuses the list. Dragging the line between the list, the chart and the scope, the
+  one beside an editor's help, or the description's top line resizes them, and the session keeps
+  the sizes.
+- `v` in the inspect edits the flow's variables, and `C` copies the whole chart, as drawn at the
+  zoom shown, to the clipboard.
+
 - `prefix` + `m` (or `shortcut` + `m`, or **move tab** in the search) moves the tab along the
   tab bar: `←`/`→` or `h`/`l` take it a place, and `Enter` or `Esc` ends. A bind of yours on
   `prefix` + `m` is now refused as a noct command: give it another key in the config.
@@ -34,6 +52,13 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 ### Changed
 
+- In the inspect, `X` tests the selected step or range, which was `t`; `R` adds a trigger, which
+  was `T`; `d` folds the description under the chart, which was `v`.
+- `Enter` or a click on a flow in the inspect's list opens its chart and folds the list.
+- A step's retry is in its form (`e`), under its own rows, instead of on `R`.
+- The inspect has no boxes inside it: the list, the chart, the scope, the details and the
+  editors are told apart by lines that meet the pane's frame, which leaves more room to the chart.
+  The pane's title is the flow selected.
 - A new tab (`prefix` + `t`) opens right after the current one instead of at the end of the
   tab bar.
 - In a flow's expressions, `+` with a text written in quotes joins texts, as in a program:

@@ -46,6 +46,8 @@ type App struct {
 	nextPane layout.PaneID
 	// shells are the panes running the user's shell, which a session opens again.
 	shells map[layout.PaneID]*shell
+	// flowRuns are the flows' runs out of sight, by flow (flow_runs.go).
+	flowRuns map[string]*flowRun
 	// sessionsPath keeps the sessions; sessionsSaved is what it holds, to write only changes.
 	sessionsPath  string
 	sessionsSaved saved.File
@@ -240,6 +242,7 @@ func New(version string) *App {
 		loopTasks:        make(chan func()),
 		stopped:          make(chan struct{}),
 		shells:           make(map[layout.PaneID]*shell),
+		flowRuns:         map[string]*flowRun{},
 		sessionsPath:     saved.Path(),
 	}
 	a.workDir, _ = os.Getwd() // until a terminal attaches and reports its own
@@ -564,6 +567,7 @@ func (a *App) shutdown() error {
 	for _, s := range a.sessions {
 		a.closeViews(s)
 	}
+	a.closeFlowRuns()
 	a.waitForPrograms()
 	if a.quitConn != nil {
 		_ = a.quitConn.Close() // noct quit returns now; it only waits for the close

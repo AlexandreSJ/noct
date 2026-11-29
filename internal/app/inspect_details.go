@@ -18,8 +18,9 @@ import (
 // scrolls it while the mouse is over it.
 
 // Sizes of the details: the least rows the chart keeps above them, and the share of the chart's
-// rows they take, however long their text: a height that changed with the block selected would
-// move the chart, centered on it, up and down as the selection moves.
+// rows they take until their top line is dragged, however long their text: a height that changed
+// with the block selected would move the chart, centered on it, up and down as the selection
+// moves.
 const (
 	detailsLeastChart = 10
 	detailsShare      = 35 // percent
@@ -31,36 +32,49 @@ const (
 func (p *inspectPanel) drawDetails(screen uv.Screen, area image.Rectangle, f flow.Flow, last *flow.Result) image.Rectangle {
 	p.details = image.Rectangle{}
 	block, ok := p.selectedBlock()
-	if !ok || p.hideDetails || p.carried() != "" { // a card carried has the whole chart to land on
+	if !ok || p.carried() != "" { // a card carried has the whole chart to land on
 		return area
 	}
-	width := area.Dx() - 4
+	pal := &p.app.palette
+	if p.hideDetails {
+		if area.Dy() <= detailsLeastChart {
+			return area
+		}
+		y := area.Max.Y - 1
+		p.fold("details", p.drawLine(screen, area.Min.X, area.Max.X, y, "", "", pal.unfocusedFrame))
+		return image.Rect(area.Min.X, area.Min.Y, area.Max.X, y)
+	}
+	width := area.Dx() - 2
 	var lines []styledLine
 	for _, line := range p.detailLines(f, block, last) {
 		for _, part := range strings.Split(ansi.Wrap(line.text, max(width, 10), ""), "\n") {
 			lines = append(lines, styledLine{part, line.style})
 		}
 	}
-	rows := max(area.Dy()*detailsShare/100, detailsLeastRows)
+	rows := p.detailsHeight(area.Dy())
 	if area.Dy()-rows < detailsLeastChart {
 		return area
 	}
 	if p.detailsKey != block.key {
 		p.detailsKey, p.detailsFirst = block.key, 0
 	}
-	visible := rows - 2
+	visible := rows - 1
 	p.detailsFirst = min(max(p.detailsFirst, 0), max(len(lines)-visible, 0))
 	rect := image.Rect(area.Min.X, area.Max.Y-rows, area.Max.X, area.Max.Y)
-	pal := &p.app.palette
 	fillRect(screen, rect, pal.panelText)
 	status := ""
 	if len(lines) > visible {
 		status = fmt.Sprintf("↕ %d–%d of %d", p.detailsFirst+1, min(p.detailsFirst+visible, len(lines)), len(lines))
 	}
-	drawFrameStatus(screen, rect, p.detailsTitle(f, block), status, pal.unfocusedFrame, pal.panelHeading)
+	line := pal.unfocusedFrame
+	if p.resizing != nil {
+		line = pal.focusedFrame
+	}
+	p.fold("details", p.drawLine(screen, rect.Min.X, rect.Max.X, rect.Min.Y, p.detailsTitle(f, block), status, line))
+	p.edge("details", image.Rect(rect.Min.X, rect.Min.Y, rect.Max.X, rect.Min.Y+1))
 	for i := 0; i < visible && p.detailsFirst+i < len(lines); i++ {
 		line := lines[p.detailsFirst+i]
-		drawText(screen, rect.Min.X+2, rect.Min.Y+1+i, rect.Max.X-2, line.text, line.style)
+		drawText(screen, rect.Min.X+1, rect.Min.Y+1+i, rect.Max.X-1, line.text, line.style)
 	}
 	p.details = rect
 	return image.Rect(area.Min.X, area.Min.Y, area.Max.X, rect.Min.Y)
