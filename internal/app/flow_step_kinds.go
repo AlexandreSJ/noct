@@ -48,6 +48,10 @@ func (a *App) stepFormFor(f flow.Flow, path string, s flow.Step, vars []flow.Var
 		return unsetForm(s), true
 	case flow.PrintStep:
 		return printForm(s), true
+	case flow.ParallelStep:
+		return parallelForm(s), true
+	case flow.AwaitStep:
+		return awaitForm(s, asyncIDs(f)), true
 	case flow.AgentStep:
 		return withRetry(a.agentForm(s), s), true
 	case flow.CallStep:
@@ -237,16 +241,76 @@ func eachForm(s flow.Step) stepFormSpec {
 		fields: []stepField{
 			{label: "items of", cell: textCellOf(r.Each), expression: true, check: needed("a list or a text"), note: "its steps run once for each item of a list, or line of a text", examples: []string{"hosts: a list variable", "lines(output)", `filter(hosts, h => startsWith(h, "web"))`}},
 			{label: "as", cell: textCellOf(r.EachVar()), check: checkVariable, note: "the variable each item is in"},
+			{label: "at once", cell: textCellOf(countText(r.Parallel)), check: checkCount, note: "how many passes run at the same time, each beside the others; empty runs them one after the other"},
 		},
 		build: func(v []formValue) (flow.Step, error) {
 			r.Each, r.As = v[0].value, v[1].value
 			if r.As == flow.DefaultEachVar {
 				r.As = ""
 			}
+			r.Parallel, _ = strconv.Atoi(v[2].value)
 			s.Repeat = &r
 			return s, nil
 		},
 	}
+}
+
+func parallelForm(s flow.Step) stepFormSpec {
+	var names []string
+	for i, l := range s.Parallel {
+		names = append(names, l.LaneName(i))
+	}
+	return stepFormSpec{
+		title:  "parallel",
+		fields: []stepField{{label: "lanes", cell: listCellOf(names, -1, false, "lane"), check: needed("a lane"), note: "a name for each list of steps that runs beside the others; the step waits for them all, and one that stops the flow stops the rest"}},
+		build: func(v []formValue) (flow.Step, error) {
+			s.Parallel = parallelLanes(s.Parallel, v[0].items)
+			return s, nil
+		},
+	}
+}
+
+// parallelLanes makes a lane for each name, keeping the steps of a lane whose name stays, and
+// a renamed one's in the same place.
+func parallelLanes(old []flow.Lane, names []string) []flow.Lane {
+	steps := map[string][]flow.Step{}
+	for i, l := range old {
+		steps[l.LaneName(i)] = l.Steps
+	}
+	lanes := make([]flow.Lane, len(names))
+	for i, name := range names {
+		lanes[i] = flow.Lane{Name: name, Steps: steps[name]}
+		if _, known := steps[name]; !known && i < len(old) && !slices.Contains(names, old[i].LaneName(i)) {
+			lanes[i].Steps = old[i].Steps
+		}
+	}
+	return lanes
+}
+
+func awaitForm(s flow.Step, async []string) stepFormSpec {
+	note := "the ids of the async steps it waits for; the end of the flow waits for the rest"
+	if len(async) > 0 {
+		note += ": " + strings.Join(async, ", ")
+	}
+	return stepFormSpec{
+		title:  "await",
+		fields: []stepField{{label: "steps", cell: listCellOf(s.Await, -1, false, "id"), check: needed("an id"), note: note}},
+		build: func(v []formValue) (flow.Step, error) {
+			s.Await = v[0].items
+			return s, nil
+		},
+	}
+}
+
+// asyncIDs are the ids of the flow's async steps, which an await names.
+func asyncIDs(f flow.Flow) []string {
+	var ids []string
+	f.Walk(func(s flow.Step, _ string) {
+		if s.Async {
+			ids = append(ids, s.ID)
+		}
+	})
+	return ids
 }
 
 func waitForm(s flow.Step) stepFormSpec {

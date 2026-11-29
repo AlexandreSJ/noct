@@ -640,6 +640,8 @@ func (p *inspectPanel) addStep(f flow.Flow, at chartBlock) {
 		{label: "switch", kind: "a branch on a value", open: form(switchForm(zero))},
 		{label: "repeat", kind: "steps again", open: form(repeatForm(zero))},
 		{label: "for each line", kind: "steps per item", open: form(eachForm(zero))},
+		{label: "parallel", kind: "lanes at once", open: form(parallelForm(zero))},
+		{label: "await", kind: "waits for async steps", open: form(awaitForm(zero, asyncIDs(f)))},
 		{label: "wait", kind: "a pause", open: form(waitForm(zero))},
 		{label: "prompt", kind: "asks you", open: form(promptForm(zero, f.VariableType))},
 		{label: "set", kind: "gives variables values", open: form(setForm(zero, f.VariableType))},

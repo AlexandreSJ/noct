@@ -560,6 +560,8 @@ func (p *inspectPanel) stepKey(name string, f flow.Flow, path string) {
 		p.exportStep(f, path)
 	case "b":
 		p.app.toggleDebug(f, path)
+	case "&":
+		p.app.toggleAsync(f, path)
 	}
 }
 

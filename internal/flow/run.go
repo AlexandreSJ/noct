@@ -3,6 +3,7 @@ package flow
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -100,6 +101,17 @@ type running struct {
 	reason string
 	// types are the variables' types, which a set or a prompt that inherits keeps.
 	types map[string]string
+
+	// screen is the terminal the run's parts share, and shared what else they hold together.
+	screen *screen
+	shared *shared
+	// pending are the async steps on their way, by id.
+	pending map[string]*asyncPart
+	// lane names a part that runs beside others, ctx ends when it must stop, and from is what the
+	// run had when it forked; all empty for the run itself.
+	lane string
+	ctx  context.Context
+	from *forkedFrom
 }
 
 // Run runs the flow with the parameters given over its defaults. Result.Exit is the exit code of
@@ -110,7 +122,7 @@ func (r *Runner) Run(f Flow, params map[string]string) Result {
 		x.result.OK, x.result.Exit, x.reason = false, 1, err.Error() // no step ran, so none failed
 		r.part(sections.Full, func() { fmt.Fprintf(r.Out, "\x1b[1m✗ flow %s stopped: %s\x1b[0m\n", f.Name, err) })
 	} else {
-		x.runSteps(f.Steps, "", "")
+		x.settle(x.runSteps(f.Steps, "", ""))
 	}
 	x.result.End = time.Now()
 	if x.result.OK {
@@ -169,8 +181,11 @@ func (r *Runner) start(f Flow, params map[string]string) (*running, error) {
 	vars := f.Values(r.getenv)
 	maps.Copy(vars, params)
 	vars, err := f.withDefaults(vars)
+	own := *r
 	x := &running{
-		Runner:   r,
+		Runner:   &own,
+		screen:   newScreen(r.Out),
+		shared:   &shared{},
 		vars:     vars,
 		jsonVars: f.jsonParams(vars),
 		types:    f.paramTypes(),
@@ -181,6 +196,14 @@ func (r *Runner) start(f Flow, params map[string]string) (*running, error) {
 	for _, name := range f.ParamNames() {
 		if f.Params[name].Secret {
 			x.keepSecret(vars[name])
+		}
+	}
+	own.Out = x.screen.writer("")
+	if progress := r.Progress; progress != nil {
+		own.Progress = func(path string) {
+			x.shared.progress.Lock()
+			defer x.shared.progress.Unlock()
+			progress(path)
 		}
 	}
 	x.startDeadline(f)
@@ -201,6 +224,9 @@ func (x *running) masked(text string) string { return secret.Hide(text, x.secret
 func (x *running) runSteps(steps []Step, parent, branch string) bool {
 	for i, s := range steps {
 		path := Path(parent, branch, i)
+		if x.cancelled() {
+			return false
+		}
 		if x.runTimedOut() {
 			return x.stopTimedOut(path)
 		}
@@ -216,6 +242,13 @@ func (x *running) runStep(s Step, path string) bool {
 		x.Progress(path)
 	}
 	x.pause(s)
+	if s.Async {
+		return x.startAsync(s, path)
+	}
+	return x.runKind(s, path)
+}
+
+func (x *running) runKind(s Step, path string) bool {
 	switch s.Kind() {
 	case ScriptStep, CommandStep:
 		return x.runCommand(s, path)
@@ -240,6 +273,10 @@ func (x *running) runStep(s Step, path string) bool {
 		return x.runWait(s, path)
 	case PrintStep:
 		return x.runPrint(s, path)
+	case ParallelStep:
+		return x.runParallel(s, path)
+	case AwaitStep:
+		return x.runAwait(s, path)
 	}
 	return x.stop(path, exactlyOne, 1)
 }
@@ -347,6 +384,9 @@ func (x *running) runRepeat(s Step, path string) bool {
 	}
 	x.openBlock()
 	defer x.closeBlock(s.Export)
+	if r.Parallel > 0 {
+		return x.runPassesAtOnce(s, path, lines[:passes], start)
+	}
 	for pass := 1; pass <= passes; pass++ {
 		if pass > 1 && every > 0 {
 			x.sleep(every)
@@ -430,6 +470,10 @@ func (x *running) runCommand(s Step, path string) bool {
 	timedOut := exit != 0 && passed(deadline)
 	if timedOut {
 		exit = timeoutExit
+	}
+	if x.cancelled() {
+		x.result.Steps[path] = StepResult{Status: StatusFailed, Exit: exit, Duration: time.Since(start), Message: "stopped with the part beside it that stopped the flow"}
+		return false
 	}
 	result := StepResult{Status: StatusOK, Exit: exit, Duration: time.Since(start), Captures: capture(x.capturePatterns(s), output), Output: truncate(output, x.KeepOutput)}
 	ok := !timedOut && succeeded(s.Expect, exit, output)
@@ -543,6 +587,8 @@ func (x *running) afterFailure(s Step, path, reason string, exit int) bool {
 
 // waitFor asks the user, with noct's workspace told the run waits until the answer comes.
 func (x *running) waitFor(ask func(question string) string, question string) string {
+	x.shared.asking.Lock()
+	defer x.shared.asking.Unlock()
 	if x.Attention != nil {
 		x.Attention(true)
 		defer x.Attention(false)
@@ -651,7 +697,11 @@ func (x *running) stop(path, reason string, exit int) bool {
 	step.Status, step.Message = StatusFailed, reason
 	x.result.Steps[path] = step
 	x.result.OK, x.result.Exit, x.reason = false, exit, reason
-	x.part(sections.Full, func() { fmt.Fprintf(x.Out, "\n\x1b[1m✗ flow %s stopped: %s\x1b[0m\n", x.result.Flow, reason) })
+	stopped := "flow " + x.result.Flow
+	if x.lane != "" {
+		stopped = x.lane // the flow stops when the run joins it
+	}
+	x.part(sections.Full, func() { fmt.Fprintf(x.Out, "\n\x1b[1m✗ %s stopped: %s\x1b[0m\n", stopped, reason) })
 	return false
 }
 

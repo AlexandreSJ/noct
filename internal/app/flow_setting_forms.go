@@ -112,6 +112,30 @@ func (p *inspectPanel) editReturns(f flow.Flow) {
 }
 
 // toggleDebug adds a breakpoint at the step at path, where a run pauses, or removes it.
+// toggleAsync makes the step async, or not: it goes on beside the flow until an await. One
+// without an id gets one, for the await to name.
+func (a *App) toggleAsync(f flow.Flow, path string) {
+	var on bool
+	var id string
+	err := a.changeFlow(f, func(f *flow.Flow) error {
+		s, ok := f.Step(path)
+		if !ok {
+			return nil
+		}
+		s.Async = !s.Async
+		if s.Async && s.ID == "" {
+			s.ID = f.UniqueID(s.Label())
+		}
+		on, id = s.Async, s.ID
+		return f.Replace(path, s)
+	})
+	if err != nil {
+		a.statusMessage = err.Error()
+		return
+	}
+	a.notice = map[bool]string{true: "step " + id + " runs async: an await waits for it", false: "step " + id + " runs in turn"}[on]
+}
+
 func (a *App) toggleDebug(f flow.Flow, path string) {
 	var on bool
 	err := a.changeFlow(f, func(f *flow.Flow) error {

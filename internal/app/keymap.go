@@ -146,6 +146,7 @@ var keyContexts = []keyContext{
 		{"terminal-pane", "put the flow's terminal in a pane", []string{"T", "shift+t"}},
 		{"stop", "stop the flow's run", []string{"S", "shift+s"}},
 		{"breakpoint", "add or remove a breakpoint: the run pauses before the step until enter", []string{"b"}},
+		{"async", "run the step async, beside the flow until an await, or in turn again", []string{"&"}},
 		{"variables", "edit the flow's variables", []string{"v"}},
 		{"copy-chart", "copy the chart, as drawn at this zoom", []string{"C", "shift+c"}},
 		{"edit", "edit the step", []string{"e"}},

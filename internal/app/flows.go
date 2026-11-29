@@ -527,6 +527,9 @@ func (a *App) stepKindLines(step flow.Step) []styledLine {
 			add("until:", pal.panelMuted)
 			lines = append(lines, until...)
 		}
+		if step.Repeat.Parallel > 0 {
+			add(fmt.Sprintf("Runs %d passes at a time, each beside the others.", step.Repeat.Parallel), pal.panelText)
+		}
 		add("Each pass forgets the results of the pass before.", pal.panelMuted)
 		lines = append(lines, exportLines(step, pal)...)
 	case flow.AgentStep:
@@ -545,12 +548,26 @@ func (a *App) stepKindLines(step flow.Step) []styledLine {
 	case flow.UnsetStep:
 		add("Clears variables and steps' results; they read as empty after it:", pal.panelHeading)
 		add(strings.Join(step.Unset, ", "), pal.panelText)
+	case flow.ParallelStep:
+		add("Runs its lanes at once and waits for them all; one that stops the flow stops the others.", pal.panelHeading)
+		labels := branchLabels(step)
+		for i, branch := range step.Branches() {
+			add(fmt.Sprintf("%s: %d steps", labels[i], countSteps(branch.Steps...)), pal.panelMuted)
+		}
+		add("Each lane writes its lines after its name; what it changes comes back when they end.", pal.panelMuted)
+		lines = append(lines, exportLines(step, pal)...)
+	case flow.AwaitStep:
+		add("Waits for these async steps, and gives what they made to the steps after it:", pal.panelHeading)
+		add(strings.Join(step.Await, ", "), pal.panelText)
 	case flow.PrintStep:
 		add("Writes these values on a line of the run's output:", pal.panelHeading)
 		add(step.Print, pal.panelText)
 		for _, rule := range printRules {
 			add(rule, pal.panelMuted)
 		}
+	}
+	if step.Async {
+		add("Async: the flow goes on beside it; an await, or the flow's end, waits for it.", pal.panelText)
 	}
 	return lines
 }

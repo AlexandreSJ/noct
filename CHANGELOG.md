@@ -33,6 +33,13 @@ the shortcut is `Alt` by default. How to write an entry is in
 - `v` in the inspect edits the flow's variables, and `C` copies the whole chart, as drawn at the
   zoom shown, to the clipboard.
 - `c` in the inspect's chart centers it on the step selected.
+- Steps can run at once. A **parallel** step runs its lanes together and waits for them all; a
+  `for each` with `parallel: 4` (**at once** in its form) runs four passes at a time; and
+  `async: true` on a script, command, function call or agent step starts it and goes on, until an
+  **await** step, or the end of the flow, waits for it. Each lane, pass or async step writes its
+  lines after its name, works on a copy of the flow's values and gives back what it changed when
+  it ends, in the order they are written; one that stops the flow stops the others. In the
+  inspect, `&` makes the selected step async, and the chart draws a parallel's lanes side by side.
 
 - `prefix` + `m` (or `shortcut` + `m`, or **move tab** in the search) moves the tab along the
   tab bar: `←`/`→` or `h`/`l` take it a place, and `Enter` or `Esc` ends. A bind of yours on

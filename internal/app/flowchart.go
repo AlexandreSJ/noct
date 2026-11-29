@@ -208,7 +208,7 @@ func measureSeq(items []*chartNode) *chartNode {
 
 func (s chartStyle) node(step flow.Step, path string) *chartNode {
 	switch step.Kind() {
-	case flow.IfStep, flow.SwitchStep:
+	case flow.IfStep, flow.SwitchStep, flow.ParallelStep:
 		return s.branchesNode(step, path)
 	case flow.RepeatStep:
 		return s.repeatNode(step, path)
@@ -225,8 +225,9 @@ const (
 	repeatRows  = 2*arrowRows + 2
 )
 
-// branchesNode puts an if's or a switch's card over its branches side by side (an if's then on
-// the left, else on the right; a switch's cases in order, then its else), centered between them.
+// branchesNode puts an if's, a switch's or a parallel's card over its branches side by side (an
+// if's then on the left, else on the right; a switch's cases in order, then its else; a
+// parallel's lanes in order), centered between them.
 func (s chartStyle) branchesNode(step flow.Step, path string) *chartNode {
 	header := &chartNode{kind: stepNode, step: step, path: path, w: boxWidths[s.zoom], h: len(s.boxText(step)) + 2}
 	header.center = header.w / 2
@@ -278,10 +279,18 @@ func widenForLabels(branches []*chartNode, labels []string) {
 	}
 }
 
-// branchLabels name an if's branches yes and no, and a switch's cases by their values.
+// branchLabels name an if's branches yes and no, a switch's cases by their values and a
+// parallel's lanes by their names.
 func branchLabels(step flow.Step) []string {
-	if step.Kind() == flow.IfStep {
+	switch step.Kind() {
+	case flow.IfStep:
 		return []string{"yes", "no"}
+	case flow.ParallelStep:
+		var names []string
+		for i, l := range step.Parallel {
+			names = append(names, l.LaneName(i))
+		}
+		return names
 	}
 	var labels []string
 	for _, c := range step.Cases {
@@ -328,6 +337,9 @@ func (s chartStyle) repeatTitle(step flow.Step) string {
 	}
 	if r.Every != "" && s.zoom == 2 {
 		title += " every " + r.Every
+	}
+	if r.Parallel > 0 {
+		title += fmt.Sprintf(" · %d at a time", r.Parallel)
 	}
 	if export := exportText(step.Export); export != nil && s.zoom > 0 {
 		title += " · " + export[0]
@@ -376,6 +388,11 @@ func (s chartStyle) boxText(step flow.Step) []string {
 		lines = append(lines, strings.Join(step.Unset, ", "))
 	case flow.PrintStep:
 		lines = append(lines, strings.Join(strings.Fields(step.Print), " "))
+	case flow.ParallelStep:
+		lines = append(lines, fmt.Sprintf("%d lanes at once", len(step.Parallel)))
+		lines = append(lines, exportText(step.Export)...)
+	case flow.AwaitStep:
+		lines = append(lines, "waits for "+strings.Join(step.Await, ", "))
 	}
 	if len(step.Capture) > 0 {
 		lines = append(lines, "capture "+strings.Join(slices.Sorted(maps.Keys(step.Capture)), ", "))
@@ -519,18 +536,20 @@ func (s chartStyle) drawBox(c *flowChart, n *chartNode, x, y int) {
 // stepKinds name each kind of step on its card, with the mark its title starts with, so what a
 // card does reads at a glance.
 var stepKinds = map[flow.Kind]struct{ mark, name string }{
-	flow.ScriptStep:  {"▸ ", "script"},
-	flow.CommandStep: {"$ ", "command"},
-	flow.AgentStep:   {"◆ ", "AI agent"},
-	flow.CallStep:    {"ƒ ", "function"},
-	flow.IfStep:      {"◇ ", "if"},
-	flow.SwitchStep:  {"◈ ", "switch"},
-	flow.RepeatStep:  {"↻ ", "repeat"},
-	flow.WaitStep:    {"◷ ", "wait"},
-	flow.PromptStep:  {"? ", "asks you"},
-	flow.SetStep:     {"= ", "set"},
-	flow.UnsetStep:   {"∅ ", "unset"},
-	flow.PrintStep:   {"» ", "print"},
+	flow.ScriptStep:   {"▸ ", "script"},
+	flow.CommandStep:  {"$ ", "command"},
+	flow.AgentStep:    {"◆ ", "AI agent"},
+	flow.CallStep:     {"ƒ ", "function"},
+	flow.IfStep:       {"◇ ", "if"},
+	flow.SwitchStep:   {"◈ ", "switch"},
+	flow.RepeatStep:   {"↻ ", "repeat"},
+	flow.WaitStep:     {"◷ ", "wait"},
+	flow.PromptStep:   {"? ", "asks you"},
+	flow.SetStep:      {"= ", "set"},
+	flow.UnsetStep:    {"∅ ", "unset"},
+	flow.PrintStep:    {"» ", "print"},
+	flow.ParallelStep: {"⫴ ", "parallel"},
+	flow.AwaitStep:    {"⇇ ", "await"},
 }
 
 // kindShown is the kind a card names at its right, or "" when the step's name already says it, as
@@ -544,14 +563,19 @@ func kindShown(step flow.Step) flow.Kind {
 
 // boxTitle is a step's name after the mark of its kind, with how it went in the last run.
 func (s chartStyle) boxTitle(step flow.Step, path string) string {
-	return s.boxMarks(path) + debugMark(step) + stepKinds[step.Kind()].mark + step.Label()
+	return s.boxMarks(path) + stepMarks(step) + stepKinds[step.Kind()].mark + step.Label()
 }
 
-func debugMark(step flow.Step) string {
+// stepMarks are the marks of how a step runs, before its kind's: ◆ a breakpoint, ⇉ async.
+func stepMarks(step flow.Step) string {
+	marks := ""
 	if step.Debug {
-		return "◆ "
+		marks += "◆ "
 	}
-	return ""
+	if step.Async {
+		marks += "⇉ "
+	}
+	return marks
 }
 
 // cardTitle cuts a card's title with "…" where the name of its kind starts.
@@ -777,7 +801,7 @@ func (s chartStyle) drawRepeat(c *flowChart, n *chartNode, x, y int) {
 	// Only the frame's title row selects the repeat: inside it are its own steps.
 	c.blocks = append(c.blocks, chartBlock{key: key, path: n.path, rect: image.Rect(x, y, x+n.w, y+1)})
 	line, title := s.frameStyles(key, n.path)
-	drawCard(c.canvas, rect, s.cardTitle(s.boxMarks(n.path)+debugMark(n.step)+s.repeatTitle(n.step), kindShown(n.step), rect.Dx()), line, title)
+	drawCard(c.canvas, rect, s.cardTitle(s.boxMarks(n.path)+stepMarks(n.step)+s.repeatTitle(n.step), kindShown(n.step), rect.Dx()), line, title)
 	s.drawKind(c, rect, kindShown(n.step))
 	setRune(c.canvas, x+n.w-1, y+1, arrowUp, line) // the way back, up the frame's side
 	body := n.children[0]

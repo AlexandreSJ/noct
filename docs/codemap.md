@@ -197,6 +197,8 @@ Keep this table current: add a row when you add a package or a main file, and fi
 | `cmd/noct/agents.go` | `noct agents`: the agents, which are ready, the default, and one to start from when none is; `noct agents default <name>` saves the config's agent |
 | `internal/flow/functions.go` | Functions: their folder, loading them with the flows (`LoadWithFunctions`), checking calls, who calls each (`Callers`), running a call in a scope of its own |
 | `internal/flow/progress.go` | The step a run is on, kept beside the flow's last result while it runs, for the inspect's live view |
+| `internal/flow/parallel.go` | Parts of a run at once: forks of the run and joining them back, the parallel step's lanes, a repeat each's passes at a time, async steps and await, stopping the parts beside one that stops the flow |
+| `internal/flow/screen.go` | The terminal the parts of a run share: each part's lines after its name, a line broken where another part writes in its middle |
 | `internal/flow/debug.go` | The pause before a step with debug: what it will run and the values it reads, until enter |
 | `internal/flow/run.go` | Running a flow step by step in a terminal: commands, if, repeat, wait, print, captures (and scripts' outputs), expect |
 | `internal/flow/result.go` | A run's result with each step's output and status; saving and loading the last one |

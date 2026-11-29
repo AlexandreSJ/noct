@@ -100,6 +100,9 @@ func Callers(flows []Flow, name string) []string {
 	return callers
 }
 
+// Walk visits each step of the flow and the ones inside them, with its path.
+func (f Flow) Walk(visit func(s Step, path string)) { walkSteps(f.Steps, "", "", visit) }
+
 // walkSteps visits each step of the list at parent's branch and the ones inside them, with its
 // path.
 func walkSteps(steps []Step, parent, branch string, visit func(s Step, path string)) {
@@ -140,10 +143,10 @@ func (x *running) runCall(s Step, path string) bool {
 	x.header("ƒ", s.Label(), "call "+fn.Name)
 	start := time.Now()
 	caller := *x
-	x.vars, x.jsonVars, x.steps, x.blocks, x.types = values, fn.jsonParams(values), map[string]map[string]string{}, nil, fn.paramTypes()
+	x.vars, x.jsonVars, x.steps, x.blocks, x.types, x.pending = values, fn.jsonParams(values), map[string]map[string]string{}, nil, fn.paramTypes(), nil
 	x.known = fn.knownNames(x.Lookup)
 	x.depth++
-	ran := x.runSteps(fn.Steps, path, "call")
+	ran := x.settle(x.runSteps(fn.Steps, path, "call"))
 	returns := map[string]string{}
 	var problem error
 	for _, name := range slices.Sorted(maps.Keys(fn.Returns)) {
@@ -154,7 +157,7 @@ func (x *running) runCall(s Step, path string) bool {
 			break
 		}
 	}
-	x.vars, x.jsonVars, x.steps, x.blocks, x.depth, x.types = caller.vars, caller.jsonVars, caller.steps, caller.blocks, caller.depth, caller.types
+	x.vars, x.jsonVars, x.steps, x.blocks, x.depth, x.types, x.pending = caller.vars, caller.jsonVars, caller.steps, caller.blocks, caller.depth, caller.types, caller.pending
 	x.known = caller.known
 	if !ran {
 		x.result.Steps[path] = StepResult{Status: StatusFailed, Exit: x.result.Exit, Duration: time.Since(start), Message: "function " + fn.Name + " stopped"}

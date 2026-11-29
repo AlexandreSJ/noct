@@ -91,7 +91,14 @@ func (x *running) sleep(d time.Duration) {
 	if !x.deadline.IsZero() {
 		d = min(d, time.Until(x.deadline))
 	}
-	if d > 0 {
+	switch {
+	case d <= 0:
+	case x.ctx != nil:
+		select { // a part told to stop does not wait on
+		case <-x.ctx.Done():
+		case <-time.After(d):
+		}
+	default:
 		x.Sleep(d)
 	}
 }
@@ -117,10 +124,13 @@ func passed(deadline time.Time) bool {
 
 // commandUntil is a shell command line that is stopped at the deadline, when there is one.
 func (x *running) commandUntil(deadline time.Time, command string) (*exec.Cmd, context.CancelFunc) {
-	if deadline.IsZero() {
+	if deadline.IsZero() && x.ctx == nil {
 		return exec.Command(x.Shell, "-c", command), func() {}
 	}
-	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	ctx, cancel := context.WithCancel(x.context())
+	if !deadline.IsZero() {
+		ctx, cancel = context.WithDeadline(x.context(), deadline)
+	}
 	cmd := exec.CommandContext(ctx, x.Shell, "-c", command)
 	stopGently(cmd, x.Stdin)
 	return cmd, cancel
