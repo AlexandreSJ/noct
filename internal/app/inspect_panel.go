@@ -534,6 +534,8 @@ func (p *inspectPanel) chartViewKey(name string) bool {
 		p.setZoom(p.zoom - 1)
 	case "0":
 		p.centered = true
+	case "c":
+		p.centerOnSelection()
 	default:
 		return false
 	}
@@ -570,7 +572,8 @@ func (p *inspectPanel) selectMoved(path string) {
 	p.selected = stepKey(path)
 }
 
-// moveKey moves the step being moved with the arrows; m, enter or esc puts it down.
+// moveKey moves the step being moved with the arrows, up and down its list or to the list beside;
+// m, enter or esc puts it down.
 func (p *inspectPanel) moveKey(name string, f flow.Flow) {
 	block, ok := p.selectedBlock()
 	switch name {
@@ -581,6 +584,10 @@ func (p *inspectPanel) moveKey(name string, f flow.Flow) {
 	case "down", "j", "J", "shift+j":
 		if ok && !block.isInsertion() {
 			p.app.moveStep(f, block.path, true, p.selectMoved)
+		}
+	case "left", "h", "right", "l":
+		if ok && !block.isInsertion() {
+			p.moveBeside(f, block, map[string]int{"left": -1, "h": -1, "right": 1, "l": 1}[name])
 		}
 	case "m", "enter", "esc", "space":
 		p.moving = false
@@ -669,25 +676,6 @@ func (p *inspectPanel) testSelection(f flow.Flow, block chartBlock, selected boo
 	p.app.testFlowSteps(f, from, to)
 }
 
-// moveSelection goes to the block before or after the selected one, top to bottom.
-func (p *inspectPanel) moveSelection(step int) {
-	p.anchor = ""
-	if p.chart == nil || len(p.chart.blocks) == 0 {
-		return
-	}
-	order := slices.Clone(p.chart.blocks)
-	slices.SortStableFunc(order, func(a, b chartBlock) int {
-		if a.rect.Min.Y != b.rect.Min.Y {
-			return a.rect.Min.Y - b.rect.Min.Y
-		}
-		return a.rect.Min.X - b.rect.Min.X
-	})
-	i := slices.IndexFunc(order, func(b chartBlock) bool { return b.key == p.selected })
-	i = min(max(i+step, 0), len(order)-1)
-	p.selected = order[i].key
-	p.keepInView(order[i].rect)
-}
-
 // selectStart selects the flow's start, as g goes to the top of a log.
 func (p *inspectPanel) selectStart() {
 	if p.chart == nil {
@@ -702,34 +690,8 @@ func (p *inspectPanel) selectStart() {
 // selectLast selects the flow's end, as G goes to the end of a log.
 func (p *inspectPanel) selectLast() {
 	if p.chart != nil {
-		p.moveSelection(len(p.chart.blocks))
-	}
-}
-
-// moveAcross goes to the nearest block on the left (step -1) or right (step 1) of the selected
-// one, preferring blocks on the same rows: from one branch of an if to the other.
-func (p *inspectPanel) moveAcross(step int) {
-	p.anchor = ""
-	from, ok := p.selectedBlock()
-	if !ok {
-		return
-	}
-	center := func(r image.Rectangle) image.Point { return r.Min.Add(r.Max).Div(2) }
-	origin := center(from.rect)
-	best, bestScore := chartBlock{}, [2]int{-1, -1}
-	for _, b := range p.chart.blocks {
-		dx := (center(b.rect).X - origin.X) * step
-		if dx <= 0 {
-			continue
-		}
-		score := [2]int{abs(center(b.rect).Y - origin.Y), dx}
-		if bestScore[0] < 0 || slices.Compare(score[:], bestScore[:]) < 0 {
-			best, bestScore = b, score
-		}
-	}
-	if bestScore[0] >= 0 {
-		p.selected = best.key
-		p.keepInView(best.rect)
+		p.anchor = ""
+		p.selectKey(endKey)
 	}
 }
 
@@ -777,6 +739,16 @@ func (p *inspectPanel) keepInView(rect image.Rectangle) {
 }
 
 // centerPan centers the chart across, and down on the selected block when it does not fit.
+// centerOnSelection pans so the block selected is in the middle of the chart's area.
+func (p *inspectPanel) centerOnSelection() {
+	block, ok := p.selectedBlock()
+	if !ok {
+		return
+	}
+	middle := block.rect.Min.Add(block.rect.Max).Div(2)
+	p.pan, p.centered = p.clampPan(middle.Sub(p.chartArea.Size().Div(2))), false
+}
+
 func (p *inspectPanel) centerPan() {
 	size, view := p.chart.size, p.chartArea.Size()
 	p.pan = image.Pt((size.X-view.X)/2, min((size.Y-view.Y)/2, 0))
@@ -1068,7 +1040,7 @@ func (p *inspectPanel) layoutFlowChart(f flow.Flow, last *flow.Result) {
 	if inside := strings.Index(progress.Path, "/call/"); inside >= 0 {
 		progress.Path = progress.Path[:inside] // a function's step runs inside its call's card
 	}
-	style := chartStyle{pal: &p.app.palette, zoom: p.zoom, selected: p.selected, describe: p.app.scriptDescription, result: last, ranged: p.ranged(), moving: p.moving, carried: p.carried(), running: progress.Path}
+	style := chartStyle{pal: &p.app.palette, zoom: p.zoom, selected: p.selected, blurred: !p.focusChart, describe: p.app.scriptDescription, result: last, ranged: p.ranged(), moving: p.moving, carried: p.carried(), running: progress.Path}
 	style.warned = map[string]bool{}
 	for _, w := range p.warnings {
 		style.warned[w.Path] = true

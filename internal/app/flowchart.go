@@ -131,7 +131,9 @@ type chartStyle struct {
 	pal      *palette
 	zoom     int
 	selected string
-	result   *flow.Result
+	// blurred draws the selection without the accent, while the list has the focus.
+	blurred bool
+	result  *flow.Result
 	// describe gives what a script step runs, for its box.
 	describe func(id string) string
 	// ranged are the steps selected together with the selected one; warned, by path, the steps
@@ -478,12 +480,22 @@ func (s chartStyle) drawArrow(c *flowChart, from string, x, top, rows int) {
 	}
 }
 
-// headStyle is a list head's: the accent when selected, muted otherwise.
+// headStyle is a list head's: the selection's when selected, muted otherwise.
 func (s chartStyle) headStyle(key string) uv.Style {
 	if key == s.selected {
-		return s.pal.focusedTitle
+		_, title := s.selection()
+		return title
 	}
 	return s.pal.panelMuted
+}
+
+// selection is the line and title styles of what is selected: the accent while the chart has the
+// focus, the text's while the list has it.
+func (s chartStyle) selection() (line, title uv.Style) {
+	if s.blurred {
+		return s.pal.panelText, s.pal.panelHeading
+	}
+	return s.pal.focusedFrame, s.pal.focusedTitle
 }
 
 func (s chartStyle) drawBox(c *flowChart, n *chartNode, x, y int) {
@@ -609,7 +621,7 @@ func (s chartStyle) frameStyles(key, path string) (uv.Style, uv.Style) {
 		running.Attrs |= uv.AttrBold
 		return running, running
 	case key == s.selected || s.ranged[key]:
-		return s.pal.focusedFrame, s.pal.focusedTitle
+		return s.selection()
 	case s.result != nil && s.result.Steps[path].Status == flow.StatusFailed:
 		return s.pal.status, s.pal.status
 	}
@@ -725,7 +737,7 @@ func (s chartStyle) drawParams(c *flowChart, n *chartNode, x, y int) {
 	c.blocks = append(c.blocks, chartBlock{key: paramsKey, rect: rect, params: true})
 	line, title := s.pal.unfocusedFrame, s.pal.panelHeading
 	if s.selected == paramsKey {
-		line, title = s.pal.focusedFrame, s.pal.focusedTitle
+		line, title = s.selection()
 	}
 	fillRect(c.canvas, rect, s.pal.panelText)
 	drawCard(c.canvas, rect, "$ variables", line, title)
@@ -773,7 +785,7 @@ func (s chartStyle) drawRepeat(c *flowChart, n *chartNode, x, y int) {
 	head := headKey(body.slot)
 	c.blocks = append(c.blocks, chartBlock{key: head, slot: body.slot, rect: in})
 	if head == s.selected {
-		line = s.pal.focusedTitle
+		_, line = s.selection()
 	}
 	if len(n.step.Steps) > 0 {
 		s.addGap(c, body.slot, 0, x+n.center, y+1)
@@ -799,7 +811,7 @@ func (s chartStyle) drawSlot(c *flowChart, n *chartNode, x, y int) {
 	c.gaps = append(c.gaps, chartGap{slot: n.slot, rect: image.Rect(x, y-1, x+n.w, y+2)})
 	style := s.pal.panelMuted
 	if headKey(n.slot) == s.selected {
-		style = s.pal.focusedTitle
+		_, style = s.selection()
 	}
 	setRune(c.canvas, x+n.center, y, "∅", style)
 }

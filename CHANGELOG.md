@@ -32,6 +32,7 @@ the shortcut is `Alt` by default. How to write an entry is in
   the sizes.
 - `v` in the inspect edits the flow's variables, and `C` copies the whole chart, as drawn at the
   zoom shown, to the clipboard.
+- `c` in the inspect's chart centers it on the step selected.
 
 - `prefix` + `m` (or `shortcut` + `m`, or **move tab** in the search) moves the tab along the
   tab bar: `←`/`→` or `h`/`l` take it a place, and `Enter` or `Esc` ends. A bind of yours on
@@ -56,7 +57,14 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 - In the inspect, `X` tests the selected step or range, which was `t`; `R` adds a trigger, which
   was `T`; `d` folds the description under the chart, which was `v`.
-- `Enter` or a click on a flow in the inspect's list opens its chart and folds the list.
+- `Enter` on a flow in the inspect's list opens its chart and folds the list; a click only
+  selects it.
+- The chart's selection follows the flow instead of the screen. `↓` from an `if`, a `switch` or a
+  `repeat` goes into its first branch, and past the branch's end to the step after the block,
+  never across to another branch; `↑` goes back the same way. `←`/`→` go from one branch to the
+  one beside it (an `if`'s yes and no, a `switch`'s cases) and do nothing on the flow's own line.
+  In the move mode (`m`), `←`/`→` take the step to the branch beside.
+- While the inspect's list has the focus, the chart's selection loses the accent color.
 - A step's retry is in its form (`e`), under its own rows, instead of on `R`.
 - The inspect has no boxes inside it: the list, the chart, the scope, the details and the
   editors are told apart by lines that meet the pane's frame, which leaves more room to the chart.
@@ -75,6 +83,7 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 ### Fixed
 
+- `d` and `s` in the inspect fold the description and the scope while the list has the focus too.
 - A secret variable's value, its default or a secret prompt's last answer, shows as `••••` in
   the inspect's scope and in the variables beside a step's form, as everywhere else; so do a
   secret prompt's default in its details and a secret param's default in a step's notes.

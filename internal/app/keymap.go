@@ -138,7 +138,7 @@ var keyContexts = []keyContext{
 		{"add", "new flow, or add a step", []string{"a"}},
 		{"new-function", "new function", []string{"F", "shift+f"}},
 		{"new-folder", "new directory, in the directory selected", []string{"N", "shift+n"}},
-		{"copy", "copy the flow or function under a new name", []string{"c"}},
+		{"copy", "copy the flow or function under a new name, or center the chart on the step", []string{"c"}},
 		{"run", "run the flow in its terminal", []string{"r"}},
 		{"params", "run with variables", []string{"p"}},
 		{"test", "test the step or range", []string{"X", "shift+x"}},

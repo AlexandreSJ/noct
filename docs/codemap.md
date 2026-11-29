@@ -94,6 +94,7 @@ Keep this table current: add a row when you add a package or a main file, and fi
 | `internal/app/inspect_list.go` | The inspect's list in folders: flows by their folders, functions under ƒ functions, the selected row (a folder or the flow), its keys and new flows in a folder |
 | `internal/app/inspect_panel.go` | Inspect panel (prefix+i): list of flows (tab hides it, f filters it) and the selected flowchart, keys, step ranges and tests, panning, zoom, clicks and double clicks, alt+drag carrying a card to its place |
 | `internal/app/inspect_folds.go` | The inspect's areas: their first rows with the keys that fold them, folding by key or click, and dragging the edges that resize the list, the scope, an editor's help and the description |
+| `internal/app/inspect_navigation.go` | How the chart's selection moves along the flow (`chartNav`): up and down a list, into a step's first list and out past its end, left and right to the list beside; the move mode's step to the branch beside |
 | `internal/app/rules.go` | Lines in place of boxes inside a panel: a top rule with its title, the divider between areas, where they meet the pane's frame, and how a fold key is written |
 | `internal/app/flow_runs.go` | Flow runs out of sight: started by r without a pane, shown by t in the inspect, taken to a pane by T, stopped by S, marked running or waiting in the list |
 | `internal/app/inspect_details.go` | The details under the inspect's chart: the selected block's kind, whole text and run, scrolled by the wheel |
