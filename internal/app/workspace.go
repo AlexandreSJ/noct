@@ -413,7 +413,7 @@ func (a *App) closeFocused() {
 // closes, unless the config keeps empty tabs.
 // Unknown ids are ignored: a closed terminal still reports its exit later.
 func (a *App) detachView(id layout.PaneID) {
-	delete(a.shells, id)
+	a.forgetPane(id)
 	s, t := a.paneOwner(id)
 	if t == nil {
 		return
@@ -425,6 +425,15 @@ func (a *App) detachView(id layout.PaneID) {
 	t.resizeViews(a.workspaceArea())
 	if a.config.CloseEmptyTabs {
 		s.removeTabIfEmpty(t)
+	}
+}
+
+// forgetPane forgets what noct keeps of a pane that closes: its shell, and the flow's terminal
+// it was.
+func (a *App) forgetPane(id layout.PaneID) {
+	delete(a.shells, id)
+	if run := a.flowRunOf(id); run != nil {
+		a.dropFlowRun(run)
 	}
 }
 

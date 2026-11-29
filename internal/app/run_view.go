@@ -13,7 +13,8 @@ import (
 type runStarter func(size pty.Size, onExit func(exitCode int)) (view, error)
 
 // runView is a script running in a terminal, with a status line under it. When the script ends
-// its output stays until the user closes it, so a failure can be read, and r runs it again.
+// its output stays until the user closes it, so a failure can be read, and r runs it again. An
+// idle one has run nothing yet: r starts it.
 type runView struct {
 	name    string
 	palette *palette
@@ -31,12 +32,34 @@ type runView struct {
 	run int
 	// closeOnSuccess closes the view when the run ends with 0, leaving only failures to read.
 	closeOnSuccess bool
+	// waiting is set while the run waits for the user's answer.
+	waiting bool
+	// rerun, when set, is what r does once the run ended, in place of starting it again as it was.
+	rerun func()
 }
 
 func newRunView(name string, p *palette, start runStarter, close func(), size pty.Size, dir string) (*runView, error) {
 	v := &runView{name: name, palette: p, start: start, close: close, dir: dir}
 	return v, v.begin(size)
 }
+
+// newIdleRunView is a terminal where nothing runs yet; launch starts its first run.
+func newIdleRunView(name string, p *palette, size pty.Size, dir string) *runView {
+	return &runView{name: name, palette: p, size: size, dir: dir, terminal: idleTerminal{}}
+}
+
+// launch runs start in the view, ending the run before it.
+func (v *runView) launch(start runStarter) error {
+	v.terminal.Close()
+	v.start, v.waiting = start, false
+	if err := v.begin(v.size); err != nil {
+		v.terminal = idleTerminal{}
+		return err
+	}
+	return nil
+}
+
+func (v *runView) idle() bool { return v.run == 0 }
 
 func (v *runView) begin(size pty.Size) error {
 	v.size = size
@@ -57,7 +80,7 @@ func (v *runView) finished(run, exitCode int) {
 	if run != v.run {
 		return
 	}
-	v.running, v.exitCode = false, exitCode
+	v.running, v.exitCode, v.waiting = false, exitCode, false
 	if exitCode == 0 && v.closeOnSuccess {
 		v.close()
 		v.Close()
@@ -92,7 +115,11 @@ func (v *runView) SendKey(key uv.KeyPressEvent) {
 	}
 	switch key.String() {
 	case "r":
-		v.restart()
+		if v.rerun != nil {
+			v.rerun()
+		} else if !v.idle() {
+			v.restart()
+		}
 	case "enter", "esc", "q", "ctrl+d":
 		v.close()
 		v.Close()
@@ -143,8 +170,12 @@ func (v *runView) status() (string, uv.Style) {
 		}
 	}
 	switch {
+	case v.waiting:
+		return "⏸ waits for your answer  ctrl+c stops" + views, v.palette.status
 	case v.running:
 		return "running  ctrl+c stops" + views, v.palette.panelMuted
+	case v.idle():
+		return "r runs it  enter close", v.palette.panelMuted
 	case v.exitCode == 0:
 		return "✓ done  r run again  enter close" + views, v.palette.success
 	}
@@ -182,8 +213,12 @@ func (v *runView) Cursor() (uv.Position, bool) {
 
 func (v *runView) Title() string {
 	switch {
+	case v.waiting:
+		return v.name + " ⏸"
 	case v.running:
 		return v.name + " ●"
+	case v.idle():
+		return v.name
 	case v.exitCode == 0:
 		return v.name + " ✓"
 	}
@@ -193,3 +228,14 @@ func (v *runView) Title() string {
 func (v *runView) Close() {
 	v.terminal.Close()
 }
+
+// idleTerminal stands in for the terminal of a run view where nothing ran yet.
+type idleTerminal struct{}
+
+func (idleTerminal) Draw(uv.Screen, uv.Rectangle) {}
+func (idleTerminal) Resize(pty.Size)              {}
+func (idleTerminal) SendKey(uv.KeyPressEvent)     {}
+func (idleTerminal) Paste(string)                 {}
+func (idleTerminal) Cursor() (uv.Position, bool)  { return image.Point{}, false }
+func (idleTerminal) Title() string                { return "" }
+func (idleTerminal) Close()                       {}

@@ -189,7 +189,12 @@ func (a *App) openTrackedRun(title string, record script.Run, p program) (layout
 // trackedRunView starts p as the run id, recorded and logged each time it starts; started hears
 // of each start's log.
 func (a *App) trackedRunView(title string, record script.Run, p program, id layout.PaneID, size pty.Size, close func(), started func(log string)) (*runView, error) {
-	start := func(size pty.Size, onExit func(int)) (view, error) {
+	return newRunView(title, &a.palette, a.trackedStarter(record, p, id, started), close, size, p.dir)
+}
+
+// trackedStarter starts p as the run id, recorded and logged each time it starts.
+func (a *App) trackedStarter(record script.Run, p program, id layout.PaneID, started func(log string)) runStarter {
+	return func(size pty.Size, onExit func(int)) (view, error) {
 		run := record
 		run.At, run.Session = time.Now(), a.session.name
 		run.Log = logstore.Path(logNameOf(record), run.At)
@@ -197,7 +202,6 @@ func (a *App) trackedRunView(title string, record script.Run, p program, id layo
 		a.recordRun(run)
 		return a.launch(a.trackedProgram(p, id, run, onExit), size)
 	}
-	return newRunView(title, &a.palette, start, close, size, p.dir)
 }
 
 // trackedProgram is p logging to the run's log and finishing the run's record when it exits.

@@ -13,12 +13,14 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 ### Added
 
-- A flow run goes on out of sight: `r` in the inspect runs it without opening a pane, and the list
-  marks it with a spinner while it runs and with `⏸` while a prompt, an `on_fail: ask` or a debug
-  step waits for you, which noct also tells you. `t` shows the run's terminal in place of the
-  chart, where you answer it, and `Esc` goes back to the chart. `T` shows the run in a pane, or
-  starts one there when the flow is not running, and `S` stops it. `r` on a flow that still runs
-  asks first, and the run before goes to a pane.
+- Each flow has a terminal of its own, and runs there one run at a time, as a program does. `r` in
+  the inspect runs the flow in it, out of sight unless it is in a pane, and the list marks the
+  flow with a spinner while it runs. `t` shows the terminal in place of the chart, and `Esc` goes
+  back to the chart; `T` puts it in a pane. Both work before a run: `r` then runs the flow in that
+  terminal, wherever it is. `S` stops the run, and `r` on a flow that still runs asks first.
+- While a prompt, an `on_fail: ask` or a debug step waits for you, the spinner stops and `⏸`
+  shows in the list, above the chart and in the terminal's status line, and noct tells you when
+  the terminal is not on screen. The mark goes when you answer.
 - `b` on a step adds a breakpoint (`debug: true` in the YAML, `◆` on its card): a run with you
   at its terminal stops before the step, shows in the full view what it is about to run and the
   values it reads, and goes on with `Enter`. Runs by a trigger or by an AI do not stop.

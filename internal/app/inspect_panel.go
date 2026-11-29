@@ -279,6 +279,10 @@ func (p *inspectPanel) panelKey(name string) bool {
 		p.close()
 	case "tab", "shift+tab":
 		p.toggleFold("list")
+	case "s":
+		p.toggleFold("scope")
+	case "d":
+		p.toggleFold("details")
 	case "?":
 		p.app.showContextKeys("flows", "inspect keys",
 			"enter or space opens a directory of the list; h closes it, or goes up to the directory it is in",
@@ -343,9 +347,9 @@ func (p *inspectPanel) flowKey(name string, f flow.Flow) bool {
 	case "p":
 		p.app.openFlowForm(f, p.app.flowValues(f))
 	case "t":
-		p.toggleRun(f)
+		p.showTerminal(f)
 	case "T", "shift+t":
-		p.app.flowRunInPane(f)
+		p.app.flowRunInPane(f.Name)
 	case "S", "shift+s":
 		p.app.stopFlowRun(f.Name)
 	case "v":
@@ -439,7 +443,7 @@ func (p *inspectPanel) chartKey(name string, f flow.Flow) {
 		return
 	}
 	block, selected := p.selectedBlock()
-	if selected && block.end && !slices.Contains([]string{"z", "y", "esc", "s", "d"}, name) {
+	if selected && block.end && !slices.Contains([]string{"z", "y", "esc"}, name) {
 		p.chartViewKey(name) // the end takes no step
 		return
 	}
@@ -456,10 +460,6 @@ func (p *inspectPanel) chartKey(name string, f flow.Flow) {
 		}
 	case "X", "shift+x":
 		p.testSelection(f, block, selected)
-	case "s":
-		p.toggleFold("scope")
-	case "d":
-		p.toggleFold("details")
 	case "enter", "space", "e":
 		if selected {
 			p.openBlock(name, f, block)
@@ -971,7 +971,7 @@ func flowListMarks(f flow.Flow, enabled map[string]bool, run *flowRun) string {
 	}
 	mark := "  "
 	switch {
-	case run != nil && run.waiting:
+	case run != nil && run.view.waiting:
 		mark = "⏸ "
 	case run != nil && run.view.running:
 		mark = spinnerAt(time.Now()) + " "
@@ -1079,7 +1079,7 @@ func (p *inspectPanel) layoutFlowChart(f flow.Flow, last *flow.Result) {
 		style.selected = p.selected
 		p.chart = buildChart(f, style)
 	}
-	if running {
+	if run := p.app.flowRuns[f.Name]; running && (run == nil || !run.view.waiting) {
 		p.chart.drawFlowing(&p.app.palette, progress.Path, progress.Since, p.app.now())
 		p.app.keepFlowing()
 	}

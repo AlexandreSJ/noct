@@ -59,9 +59,9 @@ type Runner struct {
 	AskSecret func(question string) string
 	// OpenPane asks noct's workspace for a pane that runs a step; nil outside noct.
 	OpenPane func(PaneRequest) (int, error)
-	// Attention asks noct's workspace to show the run, before a prompt waits for the user; nil
-	// outside noct.
-	Attention func()
+	// Attention tells noct's workspace the run waits for the user, so it shows the run, and then
+	// that the wait is over; nil outside noct.
+	Attention func(waiting bool)
 	// Progress hears of each step as it starts, by its path; nil when nobody follows the run.
 	Progress func(path string)
 	// Function finds a function a call step names.
@@ -541,6 +541,15 @@ func (x *running) afterFailure(s Step, path, reason string, exit int) bool {
 	return x.stop(path, reason, max(exit, 1))
 }
 
+// waitFor asks the user, with noct's workspace told the run waits until the answer comes.
+func (x *running) waitFor(ask func(question string) string, question string) string {
+	if x.Attention != nil {
+		x.Attention(true)
+		defer x.Attention(false)
+	}
+	return ask(question)
+}
+
 // onFail is what a failed step does: what its on_fail says or, for ask, what the answer says.
 func (x *running) onFail(s Step, reason string) string {
 	if s.OnFail != OnFailAsk {
@@ -549,7 +558,7 @@ func (x *running) onFail(s Step, reason string) string {
 	if x.Ask == nil {
 		return OnFailStop
 	}
-	answer := x.Ask(fmt.Sprintf("✗ %s: %s. Retry, continue or stop? [r/c/s] ", s.Label(), reason))
+	answer := x.waitFor(x.Ask, fmt.Sprintf("✗ %s: %s. Retry, continue or stop? [r/c/s] ", s.Label(), reason))
 	switch strings.ToLower(strings.TrimSpace(answer)) {
 	case "r", "retry":
 		return onFailRetry

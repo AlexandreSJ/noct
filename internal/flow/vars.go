@@ -352,13 +352,10 @@ func (x *running) runPrompt(s Step, path string) bool {
 	if ask == nil {
 		return x.stop(path, "prompt: nobody is at the terminal to answer", 1)
 	}
-	if x.Attention != nil {
-		x.Attention()
-	}
 	fmt.Fprint(x.Out, "\a")
 	start := time.Now()
 	for range maxPromptTries {
-		answer := strings.TrimSpace(ask("\x1b[1m" + promptText(question) + "\x1b[0m"))
+		answer := strings.TrimSpace(x.waitFor(ask, "\x1b[1m"+promptText(question)+"\x1b[0m"))
 		if answer == "" {
 			answer = fallback
 		}

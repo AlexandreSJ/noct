@@ -28,10 +28,7 @@ func (x *running) pause(s Step) {
 			fmt.Fprintf(x.Out, "  \x1b[2m%s\x1b[0m\n", x.masked(line))
 		}
 	})
-	if x.Attention != nil {
-		x.Attention()
-	}
-	x.Ask("\x1b[2m⏸ " + x.masked(s.Label()) + " · enter continues\x1b[0m ")
+	x.waitFor(x.Ask, "\x1b[2m⏸ "+x.masked(s.Label())+" · enter continues\x1b[0m ")
 }
 
 // debugValues are the variables and step fields the step reads, each once, as name = value.

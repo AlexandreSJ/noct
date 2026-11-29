@@ -202,7 +202,7 @@ func (a *App) deleteSession(s *session) {
 func (a *App) closeViews(s *session) {
 	for _, t := range s.tabs {
 		for id, v := range t.views {
-			delete(a.shells, id)
+			a.forgetPane(id)
 			v.Close()
 		}
 	}

@@ -258,16 +258,16 @@ func workspacePanes() func(flow.PaneRequest) (int, error) {
 	}
 }
 
-// workspaceAttention brings the run's pane to the screen before a prompt waits there, when the
-// run is in a pane of noct's workspace.
-func workspaceAttention() func() {
+// workspaceAttention brings the run's pane to the screen before a prompt waits there, and tells
+// when the answer came, when the run is in a pane of noct's workspace.
+func workspaceAttention() func(waiting bool) {
 	near, err := strconv.Atoi(os.Getenv("NOCT_PANE"))
 	if err != nil {
 		return nil
 	}
-	return func() {
+	return func(waiting bool) {
 		// Best effort: the question is asked in this terminal either way.
-		_ = client.Request(ipc.SocketPath(), "attention", map[string]int{"pane": near}, nil)
+		_ = client.Request(ipc.SocketPath(), "attention", map[string]any{"pane": near, "answered": !waiting}, nil)
 	}
 }
 

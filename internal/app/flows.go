@@ -66,12 +66,8 @@ func (a *App) newFlow(folder string, created func(name string)) {
 
 // runFlow runs the flow with noct flow run in a run view beside the focused pane, so it shows
 // as it goes and stays in the runs and logs like a script's run.
+// runFlow runs the flow in its terminal, asking first for the values its variables need.
 func (a *App) runFlow(f flow.Flow) {
-	a.runFlowAt(f, false)
-}
-
-// runFlowAt runs the flow out of sight, or in a pane beside the focused one.
-func (a *App) runFlowAt(f flow.Flow, inPane bool) {
 	if f.Problem != nil {
 		a.statusMessage = f.Problem.Error()
 		return
@@ -85,7 +81,19 @@ func (a *App) runFlowAt(f flow.Flow, inPane bool) {
 		a.openFlowForm(f, values)
 		return
 	}
-	a.startFlow(f, values, inPane)
+	a.startFlow(f, values)
+}
+
+// runFlowNamed runs the flow of that name as it is on disk now; false when there is none.
+func (a *App) runFlowNamed(name string) bool {
+	a.reloadFlows()
+	for _, f := range a.flows {
+		if f.Name == name {
+			a.runFlow(f)
+			return true
+		}
+	}
+	return false
 }
 
 // flowValues are the flow's parameters from the environment for env parameters whose variable is
@@ -137,7 +145,7 @@ func (a *App) openFlowForm(f flow.Flow, values map[string]string) {
 		fields = append(fields, script.Param{Name: name, Prompt: label, Secret: p.Secret, Choices: p.Values(), Path: p.Type == flow.PathParam})
 	}
 	if len(fields) == 0 {
-		a.startFlow(f, values, false)
+		a.startFlow(f, values)
 		return
 	}
 	a.form = paramsForm{
@@ -153,7 +161,7 @@ func (a *App) openFlowForm(f flow.Flow, values map[string]string) {
 			if err := f.CheckParams(values); err != nil {
 				return err
 			}
-			a.startFlow(f, values, false)
+			a.startFlow(f, values)
 			return nil
 		},
 	}
@@ -161,7 +169,7 @@ func (a *App) openFlowForm(f flow.Flow, values map[string]string) {
 }
 
 // startFlow runs the flow with noct flow run and the values, which it remembers for the next run.
-func (a *App) startFlow(f flow.Flow, values map[string]string, inPane bool) {
+func (a *App) startFlow(f flow.Flow, values map[string]string) {
 	kept := maps.Clone(values)
 	// A value at its default is not kept, so a default changed in the flow is the one it runs with.
 	maps.DeleteFunc(kept, func(name, value string) bool { return !remembered(f.Params[name]) || value == f.Params[name].Default })
@@ -172,12 +180,7 @@ func (a *App) startFlow(f flow.Flow, values map[string]string, inPane bool) {
 	}
 	args, env := a.flowArgs(f, values)
 	argv := append([]string{orDefault(a.binary.path, "noct"), "flow", "run", f.Name}, args...)
-	run := program{argv: argv, dir: a.workDir, env: env, views: true}
-	if inPane {
-		a.openTrackedRun("flow "+f.Name, script.Run{Flow: f.Name}, run)
-		return
-	}
-	a.startFlowRun(f.Name, "flow "+f.Name, script.Run{Flow: f.Name}, run)
+	a.startFlowRun(f.Name, script.Run{Flow: f.Name}, program{argv: argv, dir: a.workDir, env: env, views: true})
 }
 
 // flowArgs are the values as noct flow run takes them: name=value arguments, but an env
