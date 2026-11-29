@@ -1,6 +1,8 @@
 package app
 
 import (
+	"slices"
+
 	"github.com/AlexandreSJ/noct/internal/flow"
 )
 
@@ -8,7 +10,8 @@ import (
 // a block is in: down goes into a step's first list (an if's yes, a switch's first case, a
 // repeat's steps) and, past the list's end, to the step after the one holding it. Left and right
 // go to the list beside, from an if's yes to its no and along a switch's cases, at the nearest
-// row; a step of the flow's own line has none beside it, so they stay.
+// row, and past the last list round to the first; a step of the flow's own line has none beside
+// it, so they stay.
 
 // chartNav walks a flow's lists by the chart's blocks.
 type chartNav struct{ f flow.Flow }
@@ -112,8 +115,8 @@ func (n chartNav) lastIn(slot chartSlot) string {
 	return headKey(slot)
 }
 
-// beside is the list next to the one b is in, to the left (step -1) or right (step 1): of the
-// nearest step holding it that has one there.
+// beside is the list next to the one b is in, to the left (step -1) or right (step 1), in the
+// nearest step holding it with more than one list; past the first or last it goes round.
 func (n chartNav) beside(b chartBlock, step int) (chartSlot, bool) {
 	var slot chartSlot
 	switch {
@@ -125,11 +128,9 @@ func (n chartNav) beside(b chartBlock, step int) (chartSlot, bool) {
 		slot, _ = slotOf(b.path)
 	}
 	for slot.parent != "" {
-		lists := n.lists(slot.parent)
-		for i, list := range lists {
-			if list == slot && i+step >= 0 && i+step < len(lists) {
-				return lists[i+step], true
-			}
+		if lists := n.lists(slot.parent); len(lists) > 1 {
+			i := slices.Index(lists, slot)
+			return lists[(i+step+len(lists))%len(lists)], true
 		}
 		slot, _ = slotOf(slot.parent)
 	}

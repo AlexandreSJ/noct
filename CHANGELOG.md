@@ -70,9 +70,11 @@ the shortcut is `Alt` by default. How to write an entry is in
 - The chart's selection follows the flow instead of the screen. `↓` from an `if`, a `switch` or a
   `repeat` goes into its first branch, and past the branch's end to the step after the block,
   never across to another branch; `↑` goes back the same way. `←`/`→` go from one branch to the
-  one beside it (an `if`'s yes and no, a `switch`'s cases) and do nothing on the flow's own line.
+  one beside it (an `if`'s yes and no, a `switch`'s cases), going round from the last branch to
+  the first and from the first to the last, and do nothing on the flow's own line.
   `J`/`K` move a step into and out of a block the same way, never across to another branch, and
-  `H`/`L` (or `Shift` + `←`/`→`) take it to the branch beside, as `←`/`→` do in the move mode (`m`).
+  `H`/`L` (or `Shift` + `←`/`→`) take it to the branch beside, going round too, as `←`/`→` do in
+  the move mode (`m`).
 - `a` on the chart's `‹ end ›` adds a step at the end of the flow; the hints say `a add`.
 - While the inspect's list has the focus, the chart's selection loses the accent color.
 - A step's retry is in its form (`e`), under its own rows, instead of on `R`.

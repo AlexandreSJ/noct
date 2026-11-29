@@ -74,6 +74,35 @@ func TestSidesSwitchBranchesAndStayOnTheFlowsLine(t *testing.T) {
 	}
 }
 
+const switchFlow = `steps:
+  - id: env
+    switch: target
+    cases:
+      - {is: dev, steps: [{id: d, run: 'true'}]}
+      - {is: prod, steps: [{id: p, run: 'true'}]}
+    else: [{id: e, run: 'true'}]
+`
+
+func TestSidesGoRoundASwitchsCases(t *testing.T) {
+	a, p := onChart(t, switchFlow, stepKey("0/case0/0"))
+	pressDrawn(a, letter('h'))
+	if p.selected != stepKey("0/else/0") {
+		t.Fatalf("left from the first case reached %q, want the else on the far right", p.selected)
+	}
+	pressDrawn(a, letter('l'))
+	if p.selected != stepKey("0/case0/0") {
+		t.Errorf("right from the else reached %q, want the first case", p.selected)
+	}
+}
+
+func TestMovingSidewaysGoesRoundTheBranches(t *testing.T) {
+	a, _ := onChart(t, branchesFlow, stepKey("1/else/0"))
+	pressDrawn(a, letter('L'))
+	if check := loadFlowSteps(t, "deploy")[1]; len(check.Else) != 0 || len(check.Then) != 3 || check.Then[0].ID != "n1" {
+		t.Errorf("L on the no: then %v, else %v", check.Then, check.Else)
+	}
+}
+
 func TestMovingAStepSidewaysTakesItToTheOtherBranch(t *testing.T) {
 	a, p := onChart(t, branchesFlow, stepKey("1/then/1"))
 	pressDrawn(a, letter('m'), letter('l'))
