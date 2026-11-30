@@ -407,7 +407,7 @@ O caso da home (sem caracteres largos) não se reproduz no emulador: a sequênci
 - Referências erradas são avisos, não erros: a TUI recusa edições que criam erros de validação, e um erro aqui impediria montar o fluxo de cima para baixo.
 - `StepResult` ganha `output` e `tried`. A saída guardada é a que os templates leem (até 1 MiB); `[flows] output_kb` no config limita (0 guarda tudo). Guardar tudo é seguro em espaço porque cada fluxo só mantém o resultado da última execução, substituído a cada run.
 - Testar é `noct flow run <fluxo> --steps de..até`: roda uma faixa contínua de passos irmãos com `.steps` da última execução e mistura o resultado no último, com a saída truncada em 4 KB. Faixas com buracos ou atravessando listas ficam de fora: o trecho precisa ser algo que o fluxo rodaria em sequência.
-- No inspect, `Shift` + `↑↓` passa a estender a faixa, e o pan pelo teclado vai para `Ctrl` + setas (revê o ADR-028).
+- No inspect, `Shift` + `↑↓` passa a estender a faixa, e o pan pelo teclado vai para `Ctrl` + setas (revê o ADR-028). Revisto em 2026-11-29: `Shift` + setas movem o passo, como `J`/`K`/`H`/`L`, e o inspect testa só o passo selecionado; a faixa fica no `--steps de..até` do CLI e no `steps` do MCP.
 
 **Consequências.** Um teste de um passo que lê algo de um passo que nunca rodou lê vazio, como no fluxo inteiro. Os scripts de exemplo `tests-noct/pick` e `dice` podem trocar seus `capture` por `outputs`, mas os existentes continuam funcionando.
 

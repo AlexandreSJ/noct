@@ -136,9 +136,7 @@ type chartStyle struct {
 	result  *flow.Result
 	// describe gives what a script step runs, for its box.
 	describe func(id string) string
-	// ranged are the steps selected together with the selected one; warned, by path, the steps
-	// whose templates read a step that may not be there.
-	ranged map[string]bool
+	// warned are, by path, the steps whose templates read a step that may not be there.
 	warned map[string]bool
 	// moving marks the selected step as moved by the arrows; carried is the path of the step a
 	// card carried by the mouse is, drawn faded.
@@ -644,7 +642,7 @@ func (s chartStyle) frameStyles(key, path string) (uv.Style, uv.Style) {
 		running := s.pal.success
 		running.Attrs |= uv.AttrBold
 		return running, running
-	case key == s.selected || s.ranged[key]:
+	case key == s.selected:
 		return s.selection()
 	case s.result != nil && s.result.Steps[path].Status == flow.StatusFailed:
 		return s.pal.status, s.pal.status

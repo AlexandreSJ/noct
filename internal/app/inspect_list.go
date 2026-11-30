@@ -208,7 +208,7 @@ func (p *inspectPanel) selectRow(row inspectRow) {
 	}
 	p.rowKey = ""
 	if key := entryKey(*row.entry); key != p.flowName {
-		p.flowName, p.selected, p.centered, p.anchor, p.run = key, "", true, "", nil
+		p.flowName, p.selected, p.centered, p.run = key, "", true, nil
 	}
 	p.app.lastFlow = p.flowName
 }

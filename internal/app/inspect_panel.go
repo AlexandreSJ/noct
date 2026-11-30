@@ -49,9 +49,7 @@ type inspectPanel struct {
 	resizing     *areaResize
 	// The areas' sizes as dragged, 0 for their own: the details' rows, the others' columns.
 	detailsRows, listWidth, scopeWidth, helpWidth int
-	// anchor is the step a range started at with shift, or "" for the selected step alone.
-	anchor    string
-	showScope bool
+	showScope                                     bool
 	// hideDetails gives the details' rows under the chart to the chart, until v shows them again.
 	hideDetails bool
 	// moving moves the selected step with the arrows, until m, enter or esc.
@@ -184,7 +182,7 @@ func (p *inspectPanel) filterKey(key uv.KeyPressEvent) bool {
 		if changed {
 			p.first = 0
 			if _, _, ok := p.current(); ok {
-				p.selected, p.centered, p.anchor, p.run = "", true, "", nil
+				p.selected, p.centered, p.run = "", true, nil
 			}
 		}
 		return used
@@ -210,7 +208,7 @@ func (p *inspectPanel) current() (flow.Flow, int, bool) {
 	i := slices.IndexFunc(flows, func(f flow.Flow) bool { return entryKey(f) == p.flowName })
 	if i < 0 {
 		i = p.firstShown(flows)
-		p.selected, p.centered, p.anchor, p.run = "", true, "", nil
+		p.selected, p.centered, p.run = "", true, nil
 	}
 	p.flowName = entryKey(flows[i])
 	p.app.lastFlow = p.flowName
@@ -454,10 +452,6 @@ func (p *inspectPanel) chartKey(name string, f flow.Flow) {
 		p.app.undoFlow(f, true)
 	case "esc":
 		p.escapeChart()
-	case "shift+up", "shift+down":
-		if selected && !block.isInsertion() {
-			p.extendRange(f, block.path, map[string]int{"shift+up": -1, "shift+down": 1}[name])
-		}
 	case "X", "shift+x":
 		p.testSelection(f, block, selected)
 	case "enter", "space", "e":
@@ -502,12 +496,7 @@ func (p *inspectPanel) addToBlock(f flow.Flow, block chartBlock) {
 	p.addStep(f, block)
 }
 
-// escapeChart drops the range anchor first, and leaves the chart when there is none.
 func (p *inspectPanel) escapeChart() {
-	if p.anchor != "" {
-		p.anchor = ""
-		return
-	}
 	p.focusChart, p.listHidden = false, false
 }
 
@@ -542,17 +531,16 @@ func (p *inspectPanel) chartViewKey(name string) bool {
 	return true
 }
 
-// stepKey runs the keys that act on the selected step alone, ending a range.
+// stepKey runs the keys that act on the selected step.
 func (p *inspectPanel) stepKey(name string, f flow.Flow, path string) {
-	p.anchor = ""
 	switch name {
 	case "e":
 		p.editStep(f, path)
 	case "delete":
 		p.app.removeStep(f, path)
-	case "J", "shift+j":
+	case "J", "shift+j", "shift+down":
 		p.app.moveStep(f, path, true, p.selectMoved)
-	case "K", "shift+k":
+	case "K", "shift+k", "shift+up":
 		p.app.moveStep(f, path, false, p.selectMoved)
 	case "H", "shift+h", "shift+left":
 		p.moveBeside(f, chartBlock{path: path}, -1)
@@ -583,17 +571,21 @@ func (p *inspectPanel) selectMoved(path string) {
 func (p *inspectPanel) moveKey(name string, f flow.Flow) {
 	block, ok := p.selectedBlock()
 	switch name {
-	case "up", "k", "K", "shift+k":
+	case "up", "k", "K", "shift+k", "shift+up":
 		if ok && !block.isInsertion() {
 			p.app.moveStep(f, block.path, false, p.selectMoved)
 		}
-	case "down", "j", "J", "shift+j":
+	case "down", "j", "J", "shift+j", "shift+down":
 		if ok && !block.isInsertion() {
 			p.app.moveStep(f, block.path, true, p.selectMoved)
 		}
-	case "left", "h", "right", "l":
+	case "left", "h", "H", "shift+h", "shift+left":
 		if ok && !block.isInsertion() {
-			p.moveBeside(f, block, map[string]int{"left": -1, "h": -1, "right": 1, "l": 1}[name])
+			p.moveBeside(f, block, -1)
+		}
+	case "right", "l", "L", "shift+l", "shift+right":
+		if ok && !block.isInsertion() {
+			p.moveBeside(f, block, 1)
 		}
 	case "m", "enter", "esc", "space":
 		p.moving = false
@@ -627,59 +619,12 @@ func (p *inspectPanel) selectedBlock() (chartBlock, bool) {
 	return p.chart.block(p.selected)
 }
 
-// extendRange moves the selection to the step before or after, in the same list, keeping the
-// steps from where the range started selected.
-func (p *inspectPanel) extendRange(f flow.Flow, path string, step int) {
-	parent, branch, index := flow.SplitPath(path)
-	next := flow.Path(parent, branch, index+step)
-	if _, ok := f.Step(next); !ok {
-		return
-	}
-	if p.anchor == "" {
-		p.anchor = path
-	}
-	p.selected = stepKey(next)
-	if block, ok := p.selectedBlock(); ok {
-		p.keepInView(block.rect)
-	}
-}
-
-// rangeEnds are the first and last steps of the range, in the flow's order, or the step alone.
-func (p *inspectPanel) rangeEnds(path string) (string, string) {
-	if p.anchor == "" {
-		return path, path
-	}
-	_, _, from := flow.SplitPath(p.anchor)
-	_, _, to := flow.SplitPath(path)
-	if from > to {
-		return path, p.anchor
-	}
-	return p.anchor, path
-}
-
-// ranged are the keys of the steps in the range, for the chart to mark.
-func (p *inspectPanel) ranged() map[string]bool {
-	block, ok := p.selectedBlock()
-	if p.anchor == "" || !ok {
-		return nil
-	}
-	first, last := p.rangeEnds(block.path)
-	parent, branch, from := flow.SplitPath(first)
-	_, _, to := flow.SplitPath(last)
-	keys := map[string]bool{}
-	for i := from; i <= to; i++ {
-		keys[stepKey(flow.Path(parent, branch, i))] = true
-	}
-	return keys
-}
-
 func (p *inspectPanel) testSelection(f flow.Flow, block chartBlock, selected bool) {
 	if !selected || block.isInsertion() {
 		p.app.statusMessage = "select a step to test"
 		return
 	}
-	from, to := p.rangeEnds(block.path)
-	p.app.testFlowSteps(f, from, to)
+	p.app.testFlowStep(f, block.path)
 }
 
 // selectStart selects the flow's start, as g goes to the top of a log.
@@ -688,7 +633,7 @@ func (p *inspectPanel) selectStart() {
 		return
 	}
 	if start, ok := p.chart.block(headKey(chartSlot{})); ok {
-		p.anchor, p.selected = "", start.key
+		p.selected = start.key
 		p.keepInView(start.rect)
 	}
 }
@@ -696,7 +641,6 @@ func (p *inspectPanel) selectStart() {
 // selectLast selects the flow's end, as G goes to the end of a log.
 func (p *inspectPanel) selectLast() {
 	if p.chart != nil {
-		p.anchor = ""
 		p.selectKey(endKey)
 	}
 }
@@ -1046,7 +990,7 @@ func (p *inspectPanel) layoutFlowChart(f flow.Flow, last *flow.Result) {
 	if inside := strings.Index(progress.Path, "/call/"); inside >= 0 {
 		progress.Path = progress.Path[:inside] // a function's step runs inside its call's card
 	}
-	style := chartStyle{pal: &p.app.palette, zoom: p.zoom, selected: p.selected, blurred: !p.focusChart, describe: p.app.scriptDescription, result: last, ranged: p.ranged(), moving: p.moving, carried: p.carried(), running: progress.Path}
+	style := chartStyle{pal: &p.app.palette, zoom: p.zoom, selected: p.selected, blurred: !p.focusChart, describe: p.app.scriptDescription, result: last, moving: p.moving, carried: p.carried(), running: progress.Path}
 	style.warned = map[string]bool{}
 	for _, w := range p.warnings {
 		style.warned[w.Path] = true
@@ -1262,7 +1206,7 @@ func (p *inspectPanel) clickChart(point image.Point) {
 		return
 	}
 	again := block.key == p.clickedKey && time.Since(p.lastClick) < doubleClick
-	p.selected, p.clickedKey, p.lastClick, p.anchor = block.key, block.key, time.Now(), ""
+	p.selected, p.clickedKey, p.lastClick = block.key, block.key, time.Now()
 	if f, _, ok := p.current(); ok && again && !block.isInsertion() {
 		p.app.aboutStep(f, block.path, p.result(f))
 		p.clickedKey = ""

@@ -153,7 +153,6 @@ func (p *inspectPanel) selectKey(key string) {
 
 // moveSelection goes down (step 1) or up (step -1) the list the selection is in.
 func (p *inspectPanel) moveSelection(step int) {
-	p.anchor = ""
 	nav, block, ok := p.nav()
 	if !ok {
 		return
@@ -168,7 +167,6 @@ func (p *inspectPanel) moveSelection(step int) {
 // moveAcross goes to the list on the left (step -1) or right (step 1), at the block nearest the
 // selection's row.
 func (p *inspectPanel) moveAcross(step int) {
-	p.anchor = ""
 	nav, block, ok := p.nav()
 	if !ok {
 		return

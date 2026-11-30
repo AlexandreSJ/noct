@@ -63,8 +63,10 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 ### Changed
 
-- In the inspect, `X` tests the selected step or range, which was `t`; `R` adds a trigger, which
+- In the inspect, `X` tests the selected step, which was `t`; `R` adds a trigger, which
   was `T`; `d` folds the description under the chart, which was `v`.
+- In the inspect's chart, `Shift` + `↑`/`↓` move the step, as `J`/`K` do, instead of selecting a
+  range of steps; a range is still tested with `noct flow run <flow> --steps <from>..<to>`.
 - `Enter` on a flow in the inspect's list opens its chart and folds the list; a click only
   selects it.
 - The chart's selection follows the flow instead of the screen. `↓` from an `if`, a `switch` or a

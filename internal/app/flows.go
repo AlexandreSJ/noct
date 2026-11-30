@@ -210,9 +210,9 @@ func paramArgs(values map[string]string) []string {
 	return args
 }
 
-// testFlowSteps tests the steps first..last of the flow (first alone when last is "") with noct
-// flow run --steps, in a run view like a whole run.
-func (a *App) testFlowSteps(f flow.Flow, first, last string) {
+// testFlowStep tests the step at path of the flow, with the steps inside it, with noct flow run
+// --steps, in a run view like a whole run.
+func (a *App) testFlowStep(f flow.Flow, path string) {
 	if f.Problem != nil {
 		a.statusMessage = f.Problem.Error()
 		return
@@ -221,13 +221,9 @@ func (a *App) testFlowSteps(f flow.Flow, first, last string) {
 		a.statusMessage = err.Error()
 		return
 	}
-	steps := first
-	if last != "" && last != first {
-		steps += ".." + last
-	}
 	binary := orDefault(a.binary.path, "noct")
-	run := program{argv: []string{binary, "flow", "run", f.Name, "--steps", steps}, dir: a.workDir, views: true}
-	a.openTrackedRun("test "+f.Name+" "+steps, script.Run{Flow: f.Name}, run)
+	run := program{argv: []string{binary, "flow", "run", f.Name, "--steps", path}, dir: a.workDir, views: true}
+	a.openTrackedRun("test "+f.Name+" "+path, script.Run{Flow: f.Name}, run)
 }
 
 // promoteFlow lets a draft flow run, after asking: the user has reviewed what an AI wrote.
