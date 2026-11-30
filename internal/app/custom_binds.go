@@ -104,14 +104,9 @@ func (a *App) runCustomBind(b config.CustomBind) {
 		}
 		a.askAndRun(s, true)
 	case config.CustomFlow:
-		a.reloadFlows()
-		for _, f := range a.flows {
-			if f.Name == what {
-				a.runFlow(f)
-				return
-			}
+		if !a.runFlowNamed(what) {
+			a.statusMessage = "bind " + b.Key + ": no flow " + what
 		}
-		a.statusMessage = "bind " + b.Key + ": no flow " + what
 	}
 }
 

@@ -67,14 +67,14 @@ func TestAForEachIsAddedAndTitledByItsLines(t *testing.T) {
 	}
 }
 
-func TestRShowsAndSetsAStepsRetry(t *testing.T) {
+func TestTheStepFormSetsARetry(t *testing.T) {
 	a := testApp(t)
 	a.size = image.Pt(160, 60)
 	saveFlow(t, "flaky", "steps:\n  - {id: test, run: 'true'}\n  - {wait: 1s}\n")
 	pressDrawn(a, prefixPress, letter('i'), tabPress)
 	p := a.currentTab().focusedView().(*inspectPanel)
 	p.selected = stepKey("0")
-	pressDrawn(a, letter('R'))
+	pressDrawn(a, letter('e'), letter('j'))
 	setCell(a, "2")
 	pressDrawn(a, letter('j'))
 	setCell(a, "5s")
@@ -86,15 +86,30 @@ func TestRShowsAndSetsAStepsRetry(t *testing.T) {
 	if text := chartText(p.chart); !strings.Contains(text, "retry 2× every 5s") {
 		t.Errorf("the card lacks the retry:\n%s", text)
 	}
-	pressDrawn(a, letter('R'))
+	pressDrawn(a, letter('e'), letter('j'))
 	setCell(a, "")
 	pressDrawn(a, ctrlS)
 	if steps := loadFlowSteps(t, "flaky"); steps[0].Retry != nil {
 		t.Errorf("an empty answer takes the retry away: %+v", steps[0].Retry)
 	}
-	p.selected = stepKey("1")
-	pressDrawn(a, letter('R'))
-	if !strings.Contains(a.statusMessage, "only a script") {
-		t.Errorf("a wait does not retry: %q", a.statusMessage)
+}
+
+func TestBAddsABreakpoint(t *testing.T) {
+	a := testApp(t)
+	a.size = image.Pt(160, 60)
+	saveFlow(t, "slow", "steps:\n  - {id: build, run: 'true'}\n")
+	pressDrawn(a, prefixPress, letter('i'), tabPress)
+	p := a.currentTab().focusedView().(*inspectPanel)
+	p.selected = stepKey("0")
+	pressDrawn(a, letter('b'))
+	if steps := loadFlowSteps(t, "slow"); !steps[0].Debug {
+		t.Fatalf("b did not mark the step: %+v", steps[0])
+	}
+	if text := chartText(p.chart); !strings.Contains(text, "◆") {
+		t.Errorf("the card lacks the debug mark:\n%s", text)
+	}
+	pressDrawn(a, letter('b'))
+	if steps := loadFlowSteps(t, "slow"); steps[0].Debug {
+		t.Errorf("a second b did not take the mark away")
 	}
 }

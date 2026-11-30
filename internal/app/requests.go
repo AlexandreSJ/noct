@@ -99,6 +99,7 @@ func (a *App) answerClientRequest(c connection, req *ipc.Request, reply func(any
 // answerPlainRequest does a request that is answered at once.
 func (a *App) answerPlainRequest(req *ipc.Request) (any, error) {
 	var pane paneArgs
+	var attention attentionArgs
 	var input inputArgs
 	var command commandArgs
 	var run runArgs
@@ -121,7 +122,7 @@ func (a *App) answerPlainRequest(req *ipc.Request) (any, error) {
 	case "delete_session":
 		return decoded(req, &name, func() (any, error) { return nil, a.deleteSessionNamed(name.Name) })
 	case "attention":
-		return decoded(req, &pane, func() (any, error) { return nil, a.showPane(pane) })
+		return decoded(req, &attention, func() (any, error) { return nil, a.attention(attention) })
 	}
 	return nil, fmt.Errorf("the workspace does not know %q", req.Action)
 }

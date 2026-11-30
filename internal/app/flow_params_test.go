@@ -54,6 +54,10 @@ func TestFlowParamsFormRunsAndRemembers(t *testing.T) {
 
 	a.focusPane(a.currentTab(), inspect)
 	pressDrawn(a, letter('r'))
+	if a.mode != confirmMode || !strings.Contains(a.confirm.question, "still runs") {
+		t.Fatalf("r over a run still going did not ask: mode %v", a.mode)
+	}
+	pressDrawn(a, letter('y'))
 	if got := l.last(t).argv[1:]; a.mode == formMode || !slices.Equal(got, want) {
 		t.Errorf("r ran %v, want the remembered %v", got, want)
 	}

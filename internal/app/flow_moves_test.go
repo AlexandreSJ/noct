@@ -58,13 +58,13 @@ func TestJMovesAStepIntoTheIfBelowAndZUndoesIt(t *testing.T) {
 
 func TestMoveModeMovesWithTheArrows(t *testing.T) {
 	a, p := openMovesFlow(t)
-	pressDrawn(a, letter('m'), downPress, downPress, downPress, downPress) // into yes, past b, into no, out
+	pressDrawn(a, letter('m'), downPress, downPress, downPress) // into yes, past b, out
 	if !p.moving {
 		t.Fatal("m did not start moving")
 	}
 	steps := loadFlowSteps(t, "moves")
 	if len(steps) != 3 || steps[0].ID != "when" || steps[1].ID != "a" || steps[0].Else != nil && len(steps[0].Else) > 0 {
-		t.Errorf("four downs: %+v, want a just after the if", steps)
+		t.Errorf("three downs: %+v, want a just after the if", steps)
 	}
 	pressDrawn(a, enterPress)
 	if p.moving {
@@ -127,18 +127,7 @@ func TestAltDragShowsWhereACardLandsAndDropsItThere(t *testing.T) {
 
 // chartText is the chart's canvas as text, a line per row.
 func chartText(c *flowChart) string {
-	var out strings.Builder
-	for y := range c.size.Y {
-		for x := range c.size.X {
-			if cell := c.canvas.CellAt(x, y); cell != nil && cell.Content != "" {
-				out.WriteString(cell.Content)
-			} else {
-				out.WriteString(" ")
-			}
-		}
-		out.WriteString("\n")
-	}
-	return out.String()
+	return c.text()
 }
 
 // A drag ends however the button goes up: released past the chart, as on the tab bar, the chart
@@ -193,20 +182,20 @@ func TestTheChartKeepsItsPlaceAsTheSelectionMoves(t *testing.T) {
 	}
 }
 
-// v gives the details' rows to the chart, and v again brings them back.
-func TestVHidesTheDetails(t *testing.T) {
+// d gives the description's rows to the chart, and d again brings them back.
+func TestDHidesTheDescription(t *testing.T) {
 	a, p := openMovesFlow(t)
 	shown := p.chartArea
 	if p.details.Empty() {
 		t.Fatal("no details under the chart")
 	}
-	pressDrawn(a, letter('v'))
+	pressDrawn(a, letter('d'))
 	if !p.details.Empty() || p.chartArea.Dy() <= shown.Dy() {
-		t.Errorf("v: details %v, chart %v, was %v", p.details, p.chartArea, shown)
+		t.Errorf("d: details %v, chart %v, was %v", p.details, p.chartArea, shown)
 	}
-	pressDrawn(a, letter('j'), letter('v'))
+	pressDrawn(a, letter('j'), letter('d'))
 	if p.details.Empty() || p.chartArea != shown {
-		t.Errorf("v again: details %v, chart %v, want %v", p.details, p.chartArea, shown)
+		t.Errorf("d again: details %v, chart %v, want %v", p.details, p.chartArea, shown)
 	}
 }
 
@@ -217,10 +206,15 @@ func TestGHomeAndEndGoToTheFlowsStartAndEnd(t *testing.T) {
 	if p.selected != endKey {
 		t.Errorf("G selected %q, want the end", p.selected)
 	}
-	pressDrawn(a, letter('a'), letter('e'))
-	if p.editor != nil || len(loadFlowSteps(t, "moves")) != 3 {
-		t.Errorf("a or e at the end did something: editor %T", p.editor)
+	pressDrawn(a, letter('e'))
+	if p.editor != nil {
+		t.Errorf("e at the end opened %T", p.editor)
 	}
+	pressDrawn(a, letter('a'))
+	if _, picking := p.editor.(*stepPicker); !picking {
+		t.Errorf("a at the end opened %T, want the steps to add", p.editor)
+	}
+	pressDrawn(a, escPress)
 	pressDrawn(a, letter('g'))
 	if p.selected != headKey(chartSlot{}) {
 		t.Errorf("g selected %q, want the start", p.selected)

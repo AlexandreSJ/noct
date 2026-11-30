@@ -213,8 +213,7 @@ func (a *App) selectTab(index int) {
 	a.session.activeTab = (index%len(a.session.tabs) + len(a.session.tabs)) % len(a.session.tabs)
 }
 
-func (a *App) openFirstPane(t *tab, start viewStarter) error {
-	id := a.newPaneID()
+func (a *App) openFirstPane(t *tab, id layout.PaneID, start viewStarter) error {
 	v, err := start(id, a.workspaceArea())
 	if err != nil {
 		return err
@@ -226,25 +225,30 @@ func (a *App) openFirstPane(t *tab, start viewStarter) error {
 // openPanel adds a pane to the current tab, splitting the focused pane. On the home screen it
 // opens a tab first. The view starts at its final size, so a program is not resized at birth.
 func (a *App) openPanel(start viewStarter) {
+	a.openPanelAs(a.newPaneID(), start)
+}
+
+// openPanelAs opens the pane as openPanel does, under an id given before, as a run's that
+// started out of sight and already tells its programs its id.
+func (a *App) openPanelAs(id layout.PaneID, start viewStarter) {
 	if a.currentTab() == nil {
 		a.openEmptyTab()
 	}
 	t := a.currentTab()
 	if t.isEmpty() {
-		if err := a.openFirstPane(t, start); err != nil {
+		if err := a.openFirstPane(t, id, start); err != nil {
 			a.statusMessage = err.Error()
 			a.session.removeTabIfEmpty(t)
 		}
 		return
 	}
-	if err := a.openPanelBeside(t, t.tiledFocus(), start); err != nil {
+	if err := a.openPanelBeside(t, t.tiledFocus(), id, start); err != nil {
 		a.statusMessage = err.Error()
 	}
 }
 
 // openPanelBeside splits target, a tile of t, for a new pane that gets the focus.
-func (a *App) openPanelBeside(t *tab, target layout.PaneID, start viewStarter) error {
-	id := a.newPaneID()
+func (a *App) openPanelBeside(t *tab, target, id layout.PaneID, start viewStarter) error {
 	t.tree.Split(target, id, splitDirectionFor(t.tree.Rects(a.workspaceArea())[target]))
 	if !t.fits(a.workspaceArea()) {
 		t.tree.Remove(id)

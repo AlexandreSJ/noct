@@ -43,7 +43,32 @@ func (f Flow) Validate(lookup func(id string) (script.Script, bool)) error {
 	if err := f.validateRetyping(); err != nil {
 		return err
 	}
+	if err := f.validateAwaits(); err != nil {
+		return err
+	}
 	return f.validateReturns(known)
+}
+
+// validateAwaits checks that each await names async steps of the flow.
+func (f Flow) validateAwaits() error {
+	async := map[string]bool{}
+	var awaits []Step
+	f.Walk(func(s Step, _ string) {
+		if s.Async {
+			async[s.ID] = true
+		}
+		if s.Kind() == AwaitStep {
+			awaits = append(awaits, s)
+		}
+	})
+	for _, s := range awaits {
+		for _, id := range s.Await {
+			if !async[id] {
+				return fmt.Errorf("await %s: no async step has that id", id)
+			}
+		}
+	}
+	return nil
 }
 
 // validateReturns checks the $ references of a function's returns.
@@ -84,6 +109,9 @@ func (s Step) validate(ids map[string]bool, lookup func(id string) (script.Scrip
 	}
 	if err := s.validateFieldsBelong(kind); err != nil {
 		return err
+	}
+	if s.Async && s.ID == "" {
+		return errors.New("an async step needs an id, for an await to name it")
 	}
 	if err := s.validatePane(kind); err != nil {
 		return err
@@ -134,6 +162,7 @@ func (s Step) kindFields() []kindField {
 		{len(s.Steps) > 0, []Kind{RepeatStep}, "steps belong to a repeat"},
 		{len(s.Capture) > 0 || s.Expect != nil || s.OnFail != "" || s.Retry != nil, []Kind{ScriptStep, CommandStep, AgentStep}, "capture, expect, on_fail and retry belong to a script, run or agent step"},
 		{len(s.With) > 0, []Kind{ScriptStep, CallStep}, "with belongs to a script or call step"},
+		{s.Async, []Kind{ScriptStep, CommandStep, CallStep, AgentStep}, "async belongs to a script, run, call or agent step"},
 	}
 }
 
@@ -174,6 +203,19 @@ func (s Step) validateSwitch() error {
 	return nil
 }
 
+// validateParallel checks that the lanes' names, which tell their output apart, are not repeated.
+func (s Step) validateParallel() error {
+	seen := map[string]bool{}
+	for i, l := range s.Parallel {
+		name := l.LaneName(i)
+		if seen[name] {
+			return fmt.Errorf("lane %q is named twice", name)
+		}
+		seen[name] = true
+	}
+	return nil
+}
+
 func (s Step) validateID(ids map[string]bool) error {
 	if s.ID == "" {
 		return nil
@@ -198,6 +240,15 @@ func (s Step) validateKind(kind Kind, lookup func(id string) (script.Script, boo
 		return s.Repeat.validate()
 	case SwitchStep:
 		return s.validateSwitch()
+	case ParallelStep:
+		return s.validateParallel()
+	case AwaitStep:
+		for _, id := range s.Await {
+			if !naming.IsIdentifier(id) {
+				return fmt.Errorf("await %q is not a step's id", id)
+			}
+		}
+		return nil
 	case AgentStep:
 		if strings.TrimSpace(s.Agent.Ask) == "" {
 			return errors.New("an agent step asks something: ask is empty")
@@ -279,6 +330,12 @@ func (r *Repeat) validate() error {
 		return errors.New("as names the variable of each: it needs each")
 	case r.As != "" && !isVariable(r.As):
 		return fmt.Errorf("as %q must be letters, digits and _ only", r.As)
+	case r.Parallel < 0:
+		return errors.New("repeat parallel cannot be negative")
+	case r.Parallel > 0 && r.Each == "":
+		return errors.New("parallel runs passes of each at once: it needs each")
+	case r.Parallel > 0 && (r.Until != "" || r.Every != ""):
+		return errors.New("a parallel repeat has no until or every: its passes run at once")
 	case r.Each != "":
 		// the lines end it; until and max may end it sooner
 	case r.Times == 0 && r.Until == "":

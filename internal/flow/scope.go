@@ -150,6 +150,9 @@ func (f Flow) levelsTo(parent, branch string, index int) []level {
 // add takes in what a step that ran does to the scope, and what the steps inside it do: an if's
 // branches may not have run, and a repeat's steps ran at least once.
 func (sc *scope) add(s Step, path string, certainty Certainty) {
+	if s.Async {
+		certainty = Maybe // what it makes is there once an await waits for it
+	}
 	fields := s.fields(sc.lookup, sc.functions)
 	if s.ID != "" {
 		delete(sc.cleared, stepsPrefix+s.ID)
@@ -173,6 +176,12 @@ func (sc *scope) add(s Step, path string, certainty Certainty) {
 	case UnsetStep:
 		for _, name := range s.Unset {
 			sc.unset(name, certainty)
+		}
+	case AwaitStep:
+		for i, v := range sc.vars {
+			if slices.Contains(s.Await, v.Step) {
+				sc.vars[i].Certainty = certainty
+			}
 		}
 	}
 	outside := sc.variableNames()

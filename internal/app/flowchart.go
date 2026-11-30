@@ -131,12 +131,12 @@ type chartStyle struct {
 	pal      *palette
 	zoom     int
 	selected string
-	result   *flow.Result
+	// blurred draws the selection without the accent, while the list has the focus.
+	blurred bool
+	result  *flow.Result
 	// describe gives what a script step runs, for its box.
 	describe func(id string) string
-	// ranged are the steps selected together with the selected one; warned, by path, the steps
-	// whose templates read a step that may not be there.
-	ranged map[string]bool
+	// warned are, by path, the steps whose templates read a step that may not be there.
 	warned map[string]bool
 	// moving marks the selected step as moved by the arrows; carried is the path of the step a
 	// card carried by the mouse is, drawn faded.
@@ -206,7 +206,7 @@ func measureSeq(items []*chartNode) *chartNode {
 
 func (s chartStyle) node(step flow.Step, path string) *chartNode {
 	switch step.Kind() {
-	case flow.IfStep, flow.SwitchStep:
+	case flow.IfStep, flow.SwitchStep, flow.ParallelStep:
 		return s.branchesNode(step, path)
 	case flow.RepeatStep:
 		return s.repeatNode(step, path)
@@ -223,8 +223,9 @@ const (
 	repeatRows  = 2*arrowRows + 2
 )
 
-// branchesNode puts an if's or a switch's card over its branches side by side (an if's then on
-// the left, else on the right; a switch's cases in order, then its else), centered between them.
+// branchesNode puts an if's, a switch's or a parallel's card over its branches side by side (an
+// if's then on the left, else on the right; a switch's cases in order, then its else; a
+// parallel's lanes in order), centered between them.
 func (s chartStyle) branchesNode(step flow.Step, path string) *chartNode {
 	header := &chartNode{kind: stepNode, step: step, path: path, w: boxWidths[s.zoom], h: len(s.boxText(step)) + 2}
 	header.center = header.w / 2
@@ -276,10 +277,18 @@ func widenForLabels(branches []*chartNode, labels []string) {
 	}
 }
 
-// branchLabels name an if's branches yes and no, and a switch's cases by their values.
+// branchLabels name an if's branches yes and no, a switch's cases by their values and a
+// parallel's lanes by their names.
 func branchLabels(step flow.Step) []string {
-	if step.Kind() == flow.IfStep {
+	switch step.Kind() {
+	case flow.IfStep:
 		return []string{"yes", "no"}
+	case flow.ParallelStep:
+		var names []string
+		for i, l := range step.Parallel {
+			names = append(names, l.LaneName(i))
+		}
+		return names
 	}
 	var labels []string
 	for _, c := range step.Cases {
@@ -326,6 +335,9 @@ func (s chartStyle) repeatTitle(step flow.Step) string {
 	}
 	if r.Every != "" && s.zoom == 2 {
 		title += " every " + r.Every
+	}
+	if r.Parallel > 0 {
+		title += fmt.Sprintf(" · %d at a time", r.Parallel)
 	}
 	if export := exportText(step.Export); export != nil && s.zoom > 0 {
 		title += " · " + export[0]
@@ -374,6 +386,11 @@ func (s chartStyle) boxText(step flow.Step) []string {
 		lines = append(lines, strings.Join(step.Unset, ", "))
 	case flow.PrintStep:
 		lines = append(lines, strings.Join(strings.Fields(step.Print), " "))
+	case flow.ParallelStep:
+		lines = append(lines, fmt.Sprintf("%d lanes at once", len(step.Parallel)))
+		lines = append(lines, exportText(step.Export)...)
+	case flow.AwaitStep:
+		lines = append(lines, "waits for "+strings.Join(step.Await, ", "))
 	}
 	if len(step.Capture) > 0 {
 		lines = append(lines, "capture "+strings.Join(slices.Sorted(maps.Keys(step.Capture)), ", "))
@@ -478,12 +495,22 @@ func (s chartStyle) drawArrow(c *flowChart, from string, x, top, rows int) {
 	}
 }
 
-// headStyle is a list head's: the accent when selected, muted otherwise.
+// headStyle is a list head's: the selection's when selected, muted otherwise.
 func (s chartStyle) headStyle(key string) uv.Style {
 	if key == s.selected {
-		return s.pal.focusedTitle
+		_, title := s.selection()
+		return title
 	}
 	return s.pal.panelMuted
+}
+
+// selection is the line and title styles of what is selected: the accent while the chart has the
+// focus, the text's while the list has it.
+func (s chartStyle) selection() (line, title uv.Style) {
+	if s.blurred {
+		return s.pal.panelText, s.pal.panelHeading
+	}
+	return s.pal.focusedFrame, s.pal.focusedTitle
 }
 
 func (s chartStyle) drawBox(c *flowChart, n *chartNode, x, y int) {
@@ -507,18 +534,20 @@ func (s chartStyle) drawBox(c *flowChart, n *chartNode, x, y int) {
 // stepKinds name each kind of step on its card, with the mark its title starts with, so what a
 // card does reads at a glance.
 var stepKinds = map[flow.Kind]struct{ mark, name string }{
-	flow.ScriptStep:  {"▸ ", "script"},
-	flow.CommandStep: {"$ ", "command"},
-	flow.AgentStep:   {"◆ ", "AI agent"},
-	flow.CallStep:    {"ƒ ", "function"},
-	flow.IfStep:      {"◇ ", "if"},
-	flow.SwitchStep:  {"◈ ", "switch"},
-	flow.RepeatStep:  {"↻ ", "repeat"},
-	flow.WaitStep:    {"◷ ", "wait"},
-	flow.PromptStep:  {"? ", "asks you"},
-	flow.SetStep:     {"= ", "set"},
-	flow.UnsetStep:   {"∅ ", "unset"},
-	flow.PrintStep:   {"» ", "print"},
+	flow.ScriptStep:   {"▸ ", "script"},
+	flow.CommandStep:  {"$ ", "command"},
+	flow.AgentStep:    {"◆ ", "AI agent"},
+	flow.CallStep:     {"ƒ ", "function"},
+	flow.IfStep:       {"◇ ", "if"},
+	flow.SwitchStep:   {"◈ ", "switch"},
+	flow.RepeatStep:   {"↻ ", "repeat"},
+	flow.WaitStep:     {"◷ ", "wait"},
+	flow.PromptStep:   {"? ", "asks you"},
+	flow.SetStep:      {"= ", "set"},
+	flow.UnsetStep:    {"∅ ", "unset"},
+	flow.PrintStep:    {"» ", "print"},
+	flow.ParallelStep: {"⫴ ", "parallel"},
+	flow.AwaitStep:    {"⇇ ", "await"},
 }
 
 // kindShown is the kind a card names at its right, or "" when the step's name already says it, as
@@ -532,7 +561,19 @@ func kindShown(step flow.Step) flow.Kind {
 
 // boxTitle is a step's name after the mark of its kind, with how it went in the last run.
 func (s chartStyle) boxTitle(step flow.Step, path string) string {
-	return s.boxMarks(path) + stepKinds[step.Kind()].mark + step.Label()
+	return s.boxMarks(path) + stepMarks(step) + stepKinds[step.Kind()].mark + step.Label()
+}
+
+// stepMarks are the marks of how a step runs, before its kind's: ◆ a breakpoint, ⇉ async.
+func stepMarks(step flow.Step) string {
+	marks := ""
+	if step.Debug {
+		marks += "◆ "
+	}
+	if step.Async {
+		marks += "⇉ "
+	}
+	return marks
 }
 
 // cardTitle cuts a card's title with "…" where the name of its kind starts.
@@ -601,8 +642,8 @@ func (s chartStyle) frameStyles(key, path string) (uv.Style, uv.Style) {
 		running := s.pal.success
 		running.Attrs |= uv.AttrBold
 		return running, running
-	case key == s.selected || s.ranged[key]:
-		return s.pal.focusedFrame, s.pal.focusedTitle
+	case key == s.selected:
+		return s.selection()
 	case s.result != nil && s.result.Steps[path].Status == flow.StatusFailed:
 		return s.pal.status, s.pal.status
 	}
@@ -718,7 +759,7 @@ func (s chartStyle) drawParams(c *flowChart, n *chartNode, x, y int) {
 	c.blocks = append(c.blocks, chartBlock{key: paramsKey, rect: rect, params: true})
 	line, title := s.pal.unfocusedFrame, s.pal.panelHeading
 	if s.selected == paramsKey {
-		line, title = s.pal.focusedFrame, s.pal.focusedTitle
+		line, title = s.selection()
 	}
 	fillRect(c.canvas, rect, s.pal.panelText)
 	drawCard(c.canvas, rect, "$ variables", line, title)
@@ -758,7 +799,7 @@ func (s chartStyle) drawRepeat(c *flowChart, n *chartNode, x, y int) {
 	// Only the frame's title row selects the repeat: inside it are its own steps.
 	c.blocks = append(c.blocks, chartBlock{key: key, path: n.path, rect: image.Rect(x, y, x+n.w, y+1)})
 	line, title := s.frameStyles(key, n.path)
-	drawCard(c.canvas, rect, s.cardTitle(s.boxMarks(n.path)+s.repeatTitle(n.step), kindShown(n.step), rect.Dx()), line, title)
+	drawCard(c.canvas, rect, s.cardTitle(s.boxMarks(n.path)+stepMarks(n.step)+s.repeatTitle(n.step), kindShown(n.step), rect.Dx()), line, title)
 	s.drawKind(c, rect, kindShown(n.step))
 	setRune(c.canvas, x+n.w-1, y+1, arrowUp, line) // the way back, up the frame's side
 	body := n.children[0]
@@ -766,7 +807,7 @@ func (s chartStyle) drawRepeat(c *flowChart, n *chartNode, x, y int) {
 	head := headKey(body.slot)
 	c.blocks = append(c.blocks, chartBlock{key: head, slot: body.slot, rect: in})
 	if head == s.selected {
-		line = s.pal.focusedTitle
+		_, line = s.selection()
 	}
 	if len(n.step.Steps) > 0 {
 		s.addGap(c, body.slot, 0, x+n.center, y+1)
@@ -792,7 +833,7 @@ func (s chartStyle) drawSlot(c *flowChart, n *chartNode, x, y int) {
 	c.gaps = append(c.gaps, chartGap{slot: n.slot, rect: image.Rect(x, y-1, x+n.w, y+2)})
 	style := s.pal.panelMuted
 	if headKey(n.slot) == s.selected {
-		style = s.pal.focusedTitle
+		_, style = s.selection()
 	}
 	setRune(c.canvas, x+n.center, y, "∅", style)
 }
@@ -891,6 +932,23 @@ func (c *flowChart) block(key string) (chartBlock, bool) {
 }
 
 // blit shows the part of the chart that starts at pan in area.
+// text is the chart as drawn, a line per row without the spaces that end it.
+func (c *flowChart) text() string {
+	var out strings.Builder
+	for y := range c.size.Y {
+		var row strings.Builder
+		for x := range c.size.X {
+			if cell := c.canvas.CellAt(x, y); cell != nil && cell.Content != "" {
+				row.WriteString(cell.Content)
+			} else if cell == nil || cell.Width != 0 {
+				row.WriteString(" ")
+			}
+		}
+		out.WriteString(strings.TrimRight(row.String(), " ") + "\n")
+	}
+	return strings.TrimRight(out.String(), "\n") + "\n"
+}
+
 func (c *flowChart) blit(screen uv.Screen, area image.Rectangle, pan image.Point) {
 	for y := area.Min.Y; y < area.Max.Y; y++ {
 		for x := area.Min.X; x < area.Max.X; x++ {

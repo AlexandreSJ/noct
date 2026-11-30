@@ -177,19 +177,31 @@ func (a *App) openTrackedRun(title string, record script.Run, p program) (layout
 	var pane layout.PaneID
 	var firstLog string
 	a.openPanel(func(id layout.PaneID, frame image.Rectangle) (view, error) {
-		start := func(size pty.Size, onExit func(int)) (view, error) {
-			run := record
-			run.At, run.Session = time.Now(), a.session.name
-			run.Log = logstore.Path(logNameOf(record), run.At)
+		return a.trackedRunView(title, record, p, id, contentSize(frame), func() { a.detachView(id) }, func(log string) {
 			if firstLog == "" {
-				pane, firstLog = id, run.Log
+				pane, firstLog = id, log
 			}
-			a.recordRun(run)
-			return a.launch(a.trackedProgram(p, id, run, onExit), size)
-		}
-		return newRunView(title, &a.palette, start, func() { a.detachView(id) }, contentSize(frame), p.dir)
+		})
 	})
 	return pane, firstLog
+}
+
+// trackedRunView starts p as the run id, recorded and logged each time it starts; started hears
+// of each start's log.
+func (a *App) trackedRunView(title string, record script.Run, p program, id layout.PaneID, size pty.Size, close func(), started func(log string)) (*runView, error) {
+	return newRunView(title, &a.palette, a.trackedStarter(record, p, id, started), close, size, p.dir)
+}
+
+// trackedStarter starts p as the run id, recorded and logged each time it starts.
+func (a *App) trackedStarter(record script.Run, p program, id layout.PaneID, started func(log string)) runStarter {
+	return func(size pty.Size, onExit func(int)) (view, error) {
+		run := record
+		run.At, run.Session = time.Now(), a.session.name
+		run.Log = logstore.Path(logNameOf(record), run.At)
+		started(run.Log)
+		a.recordRun(run)
+		return a.launch(a.trackedProgram(p, id, run, onExit), size)
+	}
 }
 
 // trackedProgram is p logging to the run's log and finishing the run's record when it exits.

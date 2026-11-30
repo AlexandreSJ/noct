@@ -66,6 +66,7 @@ func (a *App) newFlow(folder string, created func(name string)) {
 
 // runFlow runs the flow with noct flow run in a run view beside the focused pane, so it shows
 // as it goes and stays in the runs and logs like a script's run.
+// runFlow runs the flow in its terminal, asking first for the values its variables need.
 func (a *App) runFlow(f flow.Flow) {
 	if f.Problem != nil {
 		a.statusMessage = f.Problem.Error()
@@ -81,6 +82,18 @@ func (a *App) runFlow(f flow.Flow) {
 		return
 	}
 	a.startFlow(f, values)
+}
+
+// runFlowNamed runs the flow of that name as it is on disk now; false when there is none.
+func (a *App) runFlowNamed(name string) bool {
+	a.reloadFlows()
+	for _, f := range a.flows {
+		if f.Name == name {
+			a.runFlow(f)
+			return true
+		}
+	}
+	return false
 }
 
 // flowValues are the flow's parameters from the environment for env parameters whose variable is
@@ -167,7 +180,7 @@ func (a *App) startFlow(f flow.Flow, values map[string]string) {
 	}
 	args, env := a.flowArgs(f, values)
 	argv := append([]string{orDefault(a.binary.path, "noct"), "flow", "run", f.Name}, args...)
-	a.openTrackedRun("flow "+f.Name, script.Run{Flow: f.Name}, program{argv: argv, dir: a.workDir, env: env, views: true})
+	a.startFlowRun(f.Name, script.Run{Flow: f.Name}, program{argv: argv, dir: a.workDir, env: env, views: true})
 }
 
 // flowArgs are the values as noct flow run takes them: name=value arguments, but an env
@@ -197,9 +210,9 @@ func paramArgs(values map[string]string) []string {
 	return args
 }
 
-// testFlowSteps tests the steps first..last of the flow (first alone when last is "") with noct
-// flow run --steps, in a run view like a whole run.
-func (a *App) testFlowSteps(f flow.Flow, first, last string) {
+// testFlowStep tests the step at path of the flow, with the steps inside it, with noct flow run
+// --steps, in a run view like a whole run.
+func (a *App) testFlowStep(f flow.Flow, path string) {
 	if f.Problem != nil {
 		a.statusMessage = f.Problem.Error()
 		return
@@ -208,13 +221,9 @@ func (a *App) testFlowSteps(f flow.Flow, first, last string) {
 		a.statusMessage = err.Error()
 		return
 	}
-	steps := first
-	if last != "" && last != first {
-		steps += ".." + last
-	}
 	binary := orDefault(a.binary.path, "noct")
-	run := program{argv: []string{binary, "flow", "run", f.Name, "--steps", steps}, dir: a.workDir, views: true}
-	a.openTrackedRun("test "+f.Name+" "+steps, script.Run{Flow: f.Name}, run)
+	run := program{argv: []string{binary, "flow", "run", f.Name, "--steps", path}, dir: a.workDir, views: true}
+	a.openTrackedRun("test "+f.Name+" "+path, script.Run{Flow: f.Name}, run)
 }
 
 // promoteFlow lets a draft flow run, after asking: the user has reviewed what an AI wrote.
@@ -514,6 +523,9 @@ func (a *App) stepKindLines(step flow.Step) []styledLine {
 			add("until:", pal.panelMuted)
 			lines = append(lines, until...)
 		}
+		if step.Repeat.Parallel > 0 {
+			add(fmt.Sprintf("Runs %d passes at a time, each beside the others.", step.Repeat.Parallel), pal.panelText)
+		}
 		add("Each pass forgets the results of the pass before.", pal.panelMuted)
 		lines = append(lines, exportLines(step, pal)...)
 	case flow.AgentStep:
@@ -532,12 +544,26 @@ func (a *App) stepKindLines(step flow.Step) []styledLine {
 	case flow.UnsetStep:
 		add("Clears variables and steps' results; they read as empty after it:", pal.panelHeading)
 		add(strings.Join(step.Unset, ", "), pal.panelText)
+	case flow.ParallelStep:
+		add("Runs its lanes at once and waits for them all; one that stops the flow stops the others.", pal.panelHeading)
+		labels := branchLabels(step)
+		for i, branch := range step.Branches() {
+			add(fmt.Sprintf("%s: %d steps", labels[i], countSteps(branch.Steps...)), pal.panelMuted)
+		}
+		add("Each lane writes its lines after its name; what it changes comes back when they end.", pal.panelMuted)
+		lines = append(lines, exportLines(step, pal)...)
+	case flow.AwaitStep:
+		add("Waits for these async steps, and gives what they made to the steps after it:", pal.panelHeading)
+		add(strings.Join(step.Await, ", "), pal.panelText)
 	case flow.PrintStep:
 		add("Writes these values on a line of the run's output:", pal.panelHeading)
 		add(step.Print, pal.panelText)
 		for _, rule := range printRules {
 			add(rule, pal.panelMuted)
 		}
+	}
+	if step.Async {
+		add("Async: the flow goes on beside it; an await, or the flow's end, waits for it.", pal.panelText)
 	}
 	return lines
 }

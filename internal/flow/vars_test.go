@@ -193,7 +193,11 @@ func TestPromptSetsAVariableFromTheAnswer(t *testing.T) {
 	var asked []string
 	r.Ask = func(q string) string { asked = append(asked, q); return "7" }
 	attention := 0
-	r.Attention = func() { attention++ }
+	r.Attention = func(waiting bool) {
+		if waiting {
+			attention++
+		}
+	}
 	f := parse(t, `
 variables: {b: "3"}
 steps:

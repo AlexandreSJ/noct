@@ -138,25 +138,31 @@ var keyContexts = []keyContext{
 		{"add", "new flow, or add a step", []string{"a"}},
 		{"new-function", "new function", []string{"F", "shift+f"}},
 		{"new-folder", "new directory, in the directory selected", []string{"N", "shift+n"}},
-		{"copy", "copy the flow or function under a new name", []string{"c"}},
-		{"run", "run", []string{"r"}},
+		{"copy", "copy the flow or function under a new name, or center the chart on the step", []string{"c"}},
+		{"run", "run the flow in its terminal", []string{"r"}},
 		{"params", "run with variables", []string{"p"}},
-		{"test", "test the step or range", []string{"t"}},
+		{"test", "test the step", []string{"X", "shift+x"}},
+		{"terminal", "show the flow's terminal in place of the chart", []string{"t"}},
+		{"terminal-pane", "mirror the flow's terminal in a pane: the same run, answered from either", []string{"T", "shift+t"}},
+		{"stop", "stop the flow's run", []string{"S", "shift+s"}},
+		{"breakpoint", "add or remove a breakpoint: the run pauses before the step until enter", []string{"b"}},
+		{"async", "run the step async, beside the flow until an await, or in turn again", []string{"A", "shift+a"}},
+		{"variables", "edit the flow's variables", []string{"v"}},
+		{"copy-chart", "copy the chart, as drawn at this zoom", []string{"C", "shift+c"}},
 		{"edit", "edit the step", []string{"e"}},
 		{"edit-file", "edit the file", []string{"E"}},
-		{"range-up", "grow the range up", []string{"shift+up"}},
-		{"range-down", "grow the range down", []string{"shift+down"}},
-		{"move-down", "move the step down", []string{"J", "shift+j"}},
-		{"move-up", "move the step up", []string{"K", "shift+k"}},
+		{"move-down", "move the step down", []string{"J", "shift+j", "shift+down"}},
+		{"move-up", "move the step up", []string{"K", "shift+k", "shift+up"}},
+		{"move-left", "move the step to the branch on the left", []string{"H", "shift+h", "shift+left"}},
+		{"move-right", "move the step to the branch on the right", []string{"L", "shift+l", "shift+right"}},
 		{"move-mode", "move the step with the arrows; in the list, move or rename the flow or directory", []string{"m"}},
 		{"export", "keep a variable an if, a switch or a repeat makes after it", []string{"x"}},
-		{"retry", "run a failed step again, how many times", []string{"R", "shift+r"}},
 		{"undo", "undo the last change", []string{"z"}},
 		{"redo", "redo what was undone", []string{"y"}},
 		{"scope", "show the scope", []string{"s"}},
-		{"details", "hide or show the details under the chart", []string{"v"}},
+		{"details", "hide or show the description under the chart", []string{"d"}},
 		{"triggers", "triggers on or off", []string{"o"}},
-		{"add-trigger", "add a trigger", []string{"T", "shift+t"}},
+		{"add-trigger", "add a trigger", []string{"R", "shift+r"}},
 		{"promote", "promote a draft", []string{"P", "shift+p"}},
 		{"zoom-in", "zoom in", []string{"+", "="}},
 		{"zoom-out", "zoom out", []string{"-"}},
@@ -585,6 +591,10 @@ func viewKeyContext(v view) string {
 	case *logsPanel:
 		return "logs"
 	case *runView:
+		if !v.running {
+			return "run"
+		}
+	case *terminalMirror:
 		if !v.running {
 			return "run"
 		}

@@ -87,8 +87,12 @@ type InspectState struct {
 	Scope       bool   `json:"scope,omitempty"`
 	HideDetails bool   `json:"hide_details,omitempty"`
 	HelpHidden  bool   `json:"help_hidden,omitempty"`
+	DetailsRows int    `json:"details_rows,omitempty"`
+	ListWidth   int    `json:"list_width,omitempty"`
+	ScopeWidth  int    `json:"scope_width,omitempty"`
+	HelpWidth   int    `json:"help_width,omitempty"`
 	Zoom        int    `json:"zoom"`
-	// Editing is the editor open: params, step, add, export, retry or returns.
+	// Editing is the editor open: params, step, add, export or returns.
 	Editing string `json:"editing,omitempty"`
 	Draft   *Draft `json:"draft,omitempty"`
 }

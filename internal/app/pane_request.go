@@ -29,6 +29,9 @@ func (a *App) openRequestedPane(c connection) {
 		return
 	}
 	t, near := a.tabOfPane(layout.PaneID(req.Near))
+	if t == nil && a.flowRunOf(layout.PaneID(req.Near)) != nil && a.currentTab() != nil {
+		t = a.currentTab() // a run out of sight opens its steps' panes where the user is
+	}
 	if t == nil {
 		a.openEmptyTab()
 		t, near = a.currentTab(), 0
@@ -36,11 +39,11 @@ func (a *App) openRequestedPane(c connection) {
 	start := a.requestedPaneStarter(req, answer)
 	var err error
 	if t.isEmpty() {
-		if err = a.openFirstPane(t, start); err != nil {
+		if err = a.openFirstPane(t, a.newPaneID(), start); err != nil {
 			a.session.removeTabIfEmpty(t)
 		}
 	} else {
-		err = a.openPanelBeside(t, orTile(t, near), start)
+		err = a.openPanelBeside(t, orTile(t, near), a.newPaneID(), start)
 	}
 	switch {
 	case err != nil:
@@ -87,21 +90,59 @@ func (a *App) requestedPaneStarter(req *ipc.PaneRequest, answer func(ipc.Exit)) 
 	}
 }
 
-// showPane brings a flow's run to the screen and focuses it, for a prompt that waits for the
-// user's answer there.
-func (a *App) showPane(args paneArgs) error {
-	s, t := a.paneOwner(layout.PaneID(args.Pane))
-	if t == nil {
+// attentionArgs is a run's call for the user: its prompt waits for an answer, or the answer came.
+type attentionArgs struct {
+	Pane     int  `json:"pane"`
+	Answered bool `json:"answered"`
+}
+
+// attention marks the run in the pane as waiting for the user, and brings it to the screen, until
+// its answer comes.
+func (a *App) attention(args attentionArgs) error {
+	id := layout.PaneID(args.Pane)
+	run := a.runViewOf(id)
+	if run != nil {
+		run.waiting = !args.Answered
+	}
+	if args.Answered {
+		return nil
+	}
+	if flowRun := a.flowRunOf(id); flowRun != nil {
+		a.flowRunWaits(flowRun)
+		return nil
+	}
+	if !a.bringPane(id) {
 		return fmt.Errorf("there is no pane %d", args.Pane)
 	}
-	id := layout.PaneID(args.Pane)
+	a.notice = a.viewTitle(a.currentTab(), id) + " waits for your answer"
+	return nil
+}
+
+// runViewOf is the run view of the pane id, or of a flow's terminal out of sight.
+func (a *App) runViewOf(id layout.PaneID) *runView {
+	if run := a.flowRunOf(id); run != nil {
+		return run.view
+	}
+	if _, t := a.paneOwner(id); t != nil {
+		v, _ := t.views[id].(*runView)
+		return v
+	}
+	return nil
+}
+
+// bringPane shows the tab of pane id, in its session, with the pane focused; false when there
+// is no such pane.
+func (a *App) bringPane(id layout.PaneID) bool {
+	s, t := a.paneOwner(id)
+	if t == nil {
+		return false
+	}
 	if s != a.session {
 		a.switchSession(s)
 	}
 	a.session.activeTab = slices.Index(a.session.tabs, t)
 	a.focusPane(t, id)
-	a.notice = a.viewTitle(t, id) + " waits for your answer"
-	return nil
+	return true
 }
 
 // tabOfPane finds the tab a pane is in, in any session.

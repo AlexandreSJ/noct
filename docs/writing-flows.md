@@ -108,14 +108,18 @@ A step sets exactly one of these:
 | `agent: {ask: <text>}` | Asks an AI agent; the answer goes to `answer` | `use`, `choices` in `agent`; `capture`, `expect`, `on_fail`, `retry`, `timeout` |
 | `if: <expression>` | Runs `then` or `else` | `then`, `else`, `export` |
 | `switch: <expression>` | Runs the first case whose `is` holds the value, or `else` | `cases`, `else`, `export` |
-| `repeat: {...}` | Runs `steps` in passes: `times`, `until`, or once per item of `each` | `steps`, `export` |
+| `repeat: {...}` | Runs `steps` in passes: `times`, `until`, or once per item of `each` | `steps`, `export`; `parallel` in `repeat` |
+| `parallel: [{name, steps}]` | Runs its lanes at once and waits for them all | `export` |
+| `await: <id>` or `[ids]` | Waits for async steps and gives what they made | — |
 | `wait: <duration>` | Sleeps (`5s`, `1m30s`) | — |
 | `prompt: <text>` | Asks the user on the run's terminal, the text shown as written; the answer goes to a variable | `var` (required), `default`, `type`, `secret` |
 | `set: {name: <text>}` | Gives variables, new or not, a value | `types: {name: number}`: `var` (the default: a list or an object when its value is one in JSON, else text), `text`, `number`, `boolean`, `list`, `object` |
 | `unset: [name, steps.build]` | Clears variables and a step's results | — |
 | `print: <expressions>` | Writes values on a line of the run's output, as `print` does in a program | — |
 
-`id` is optional on any step; give one to every step something later reads.
+`id` is optional on any step; give one to every step something later reads. `async: true` on a
+`script`, `run`, `call` or `agent` step starts it and goes on at once (see
+[Steps at once](#steps-at-once)); it needs an `id`.
 
 ### Variables
 
@@ -319,6 +323,43 @@ returns:
   failure.
 - `until` is checked after each pass, so it can read steps inside the repeat.
 - Each pass forgets the previous pass's inner steps: a step skipped in this pass reads as empty.
+- `parallel: N` with `each` runs up to N passes at once (see [Steps at once](#steps-at-once));
+  it takes no `until` or `every`.
+
+### Steps at once
+
+A flow runs as one program, one run at a time; inside it, steps can go on beside each other.
+
+```yaml
+- id: builds
+  parallel:                     # the lanes run at once; the step waits for them all
+    - name: api
+      steps: [{run: make api}]
+    - name: web
+      steps: [{run: make web}, {run: make docs}]
+  export: {api_version: ""}     # a variable a lane made, kept after it
+- repeat: {each: hosts, as: host, parallel: 4}   # four passes at a time
+  steps: [{run: ./deploy.sh $host}]
+- {id: watch, async: true, run: ./tail-errors.sh}  # goes on beside the flow
+- run: ./smoke.sh
+- await: watch                  # waits for it; then $watch.output, ok, exit
+```
+
+- Each lane, pass or async step writes its lines after its name, `[api] built`.
+- Each runs on a copy of the flow's values as they were when it started, and gives back what it
+  changed when it ends: the lanes and passes in the order they are written, as if they had run one
+  after the other. A variable a lane makes goes when the parallel ends, unless `export` keeps it,
+  as for an `if`.
+- A lane or pass that stops the flow stops the others beside it; the step fails with its reason
+  (`api: exit 2`). `on_fail` and `retry` inside a lane work as anywhere.
+- An async step's values are there once an `await` names it; before that, the steps after it read
+  what was there before. An await of a step that ended already, or never started, goes on. The
+  end of the flow, or of a function, waits for the async steps still going, and a failure of one
+  fails the flow then; when the flow stops first, they stop with it. An async step started again
+  (in a repeat) waits for the run of it before.
+- A prompt or an `on_fail: ask` inside a lane asks one at a time. The steps at once have no
+  terminal input of their own: a command that reads its input gets none.
+- In paths, a lane's steps are `<parallel>/lane0/<n>`, `lane1`, ...
 
 ### Expressions and `$`
 
@@ -463,6 +504,18 @@ ran before it, or accept the warning on purpose.
 - `on_fail` is `stop` (default), `continue`, or `ask`. `ask` asks on the run's terminal: retry,
   continue or stop. A run with no terminal to ask (started by a trigger) stops, so do not rely on
   `ask` in flows that run by themselves.
+
+### Stopping before a step
+
+```yaml
+- id: deploy
+  run: ./deploy.sh $env
+  debug: true             # a breakpoint, on any step; b in the inspect sets it
+```
+
+- A run with someone at its terminal stops before the step, shows what it is about to run and
+  the values it reads, and goes on with Enter. A run by a trigger, or with no terminal, does not
+  stop. Leave it out of a flow unless you want it to stop there.
 
 ### Timeouts
 

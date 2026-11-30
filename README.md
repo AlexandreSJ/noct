@@ -144,7 +144,7 @@ In the scripts panel, `Enter` asks for the parameters and runs the script in a t
 
 ## Flows
 
-A flow chains scripts into a test routine, saved in `~/.local/share/noct/flows/<name>.yaml`. `Ctrl+Space` `i` opens the inspect, where each flow is a flowchart you build step by step: run a script, `if`/`else`, `switch` on a value, `repeat` until a condition or for each line, `retry` a failing step, wait, set a variable, or prompt for a value mid-run. Every run is kept with each step's output, and `Ctrl+Space` `v` shows them on a calendar.
+A flow chains scripts into a test routine, saved in `~/.local/share/noct/flows/<name>.yaml`. `Ctrl+Space` `i` opens the inspect, where each flow is a flowchart you build step by step: run a script, `if`/`else`, `switch` on a value, `repeat` until a condition or for each line, `retry` a failing step, wait, set a variable, or prompt for a value mid-run. Lanes run side by side with `parallel`, a `for each` runs several passes at once, and an `async` step goes on beside the flow until an `await`. `r` runs a flow in its own terminal, out of sight, and `t` shows that terminal when it needs you; `b` puts a breakpoint on a step, to pause the run before it. Every run is kept with each step's output, and `Ctrl+Space` `v` shows them on a calendar.
 
 Triggers start a flow on their own while the workspace runs: on a cron schedule, when files change, or after another flow ends. `noct enable <flow>` turns them on. Writing a flow by hand is covered in [docs/writing-flows.md](docs/writing-flows.md).
 

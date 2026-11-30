@@ -67,7 +67,7 @@ func (x *running) runInPane(s Step, command, dir string, deadline time.Time) (st
 func (x *running) startDetached(command, dir string) int {
 	cmd := exec.Command(x.Shell, "-c", command)
 	cmd.Dir = dir
-	if terminal, ok := x.Out.(*os.File); ok {
+	if terminal, ok := x.screen.out.(*os.File); ok {
 		cmd.Stdout, cmd.Stderr = terminal, terminal
 	}
 	if err := cmd.Start(); err != nil {

@@ -208,7 +208,7 @@ func (p *inspectPanel) selectRow(row inspectRow) {
 	}
 	p.rowKey = ""
 	if key := entryKey(*row.entry); key != p.flowName {
-		p.flowName, p.selected, p.centered, p.anchor, p.run = key, "", true, "", nil
+		p.flowName, p.selected, p.centered, p.run = key, "", true, nil
 	}
 	p.app.lastFlow = p.flowName
 }
@@ -302,5 +302,5 @@ func (p *inspectPanel) rowLabel(row inspectRow, enabled map[string]bool) (label,
 		open := p.app.folderOpen(row.folder) || p.filter.query() != ""
 		return folderSign(open) + listFolderName(row.folder), strconv.Itoa(row.count)
 	}
-	return flowListMarks(*row.entry, enabled) + row.entry.Base(), ""
+	return flowListMarks(*row.entry, enabled, p.app.flowRuns[row.entry.Name]) + row.entry.Base(), ""
 }

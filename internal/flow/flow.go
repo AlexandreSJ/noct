@@ -84,6 +84,11 @@ type Step struct {
 	Timeout string `yaml:"timeout,omitempty"`
 	// Retry runs a script, run or agent step that failed again, before its on_fail.
 	Retry *Retry `yaml:"retry,omitempty"`
+	// Debug pauses a run with someone at its terminal before the step, until enter.
+	Debug bool `yaml:"debug,omitempty"`
+	// Async starts a script, run, call or agent step and goes on at once; an await step, or the
+	// end of the flow, waits for it and gives what it made.
+	Async bool `yaml:"async,omitempty"`
 
 	// Switch is a template; the first of Cases whose is holds its value runs, or Else with none.
 	Switch string `yaml:"switch,omitempty"`
@@ -94,6 +99,10 @@ type Step struct {
 	Else []Step `yaml:"else,omitempty"`
 
 	Repeat *Repeat `yaml:"repeat,omitempty"`
+	// Parallel runs its lanes at once and waits for them all.
+	Parallel []Lane `yaml:"parallel,omitempty"`
+	// Await waits for the async steps of these ids.
+	Await Values `yaml:"await,omitempty"`
 	// Steps are what a repeat runs on each pass.
 	Steps []Step `yaml:"steps,omitempty"`
 
@@ -139,6 +148,22 @@ type Repeat struct {
 	Until string `yaml:"until,omitempty"`
 	Max   int    `yaml:"max,omitempty"`
 	Every string `yaml:"every,omitempty"`
+	// Parallel runs up to this many passes of a repeat each at once.
+	Parallel int `yaml:"parallel,omitempty"`
+}
+
+// Lane is one list of steps of a parallel step, named for the output and the chart.
+type Lane struct {
+	Name  string `yaml:"name,omitempty"`
+	Steps []Step `yaml:"steps,omitempty"`
+}
+
+// LaneName is how the output and the chart name the lane at index.
+func (l Lane) LaneName(index int) string {
+	if l.Name == "" {
+		return "lane " + strconv.Itoa(index+1)
+	}
+	return l.Name
 }
 
 // DefaultEachVar is the variable a repeat each gives each line in, without as.
@@ -210,9 +235,18 @@ func CaseBranch(index int) string {
 	return "case" + strconv.Itoa(index)
 }
 
+// LaneBranch names the list of steps of a parallel step's lane at index, in a path: "2/lane1/0".
+func LaneBranch(index int) string {
+	return "lane" + strconv.Itoa(index)
+}
+
 // caseIndex is the index of a case in its branch's name, or false for another branch.
 func caseIndex(branch string) (int, bool) {
-	digits, ok := strings.CutPrefix(branch, "case")
+	return branchIndex(branch, "case")
+}
+
+func branchIndex(branch, prefix string) (int, bool) {
+	digits, ok := strings.CutPrefix(branch, prefix)
 	if !ok {
 		return 0, false
 	}
@@ -240,6 +274,12 @@ func (s Step) Branches() []Branch {
 		return append(branches, Branch{"else", s.Else})
 	case RepeatStep:
 		return []Branch{{"steps", s.Steps}}
+	case ParallelStep:
+		var branches []Branch
+		for i, l := range s.Parallel {
+			branches = append(branches, Branch{LaneBranch(i), l.Steps})
+		}
+		return branches
 	}
 	return nil
 }
@@ -257,14 +297,16 @@ func (s *Step) branch(name string) *[]Step {
 	if i, ok := caseIndex(name); ok && i < len(s.Cases) {
 		return &s.Cases[i].Steps
 	}
+	if i, ok := branchIndex(name, "lane"); ok && i < len(s.Parallel) {
+		return &s.Parallel[i].Steps
+	}
 	return nil
 }
 
-// IsBlock tells whether the step holds steps of its own: an if, a switch or a repeat, which
-// takes away the variables made inside it when it ends, unless it exports them.
+// IsBlock tells whether the step holds steps of its own: an if, a switch, a repeat or a
+// parallel, which takes away the variables made inside it when it ends, unless it exports them.
 func (s Step) IsBlock() bool {
-	kind := s.Kind()
-	return kind == IfStep || kind == SwitchStep || kind == RepeatStep
+	return len(s.Branches()) > 0
 }
 
 // What a failing step does to the flow.
@@ -281,18 +323,20 @@ const (
 type Kind string
 
 const (
-	ScriptStep  Kind = "script"
-	CallStep    Kind = "call"
-	AgentStep   Kind = "agent"
-	CommandStep Kind = "run"
-	IfStep      Kind = "if"
-	SwitchStep  Kind = "switch"
-	RepeatStep  Kind = "repeat"
-	WaitStep    Kind = "wait"
-	PromptStep  Kind = "prompt"
-	SetStep     Kind = "set"
-	UnsetStep   Kind = "unset"
-	PrintStep   Kind = "print"
+	ScriptStep   Kind = "script"
+	CallStep     Kind = "call"
+	AgentStep    Kind = "agent"
+	CommandStep  Kind = "run"
+	IfStep       Kind = "if"
+	SwitchStep   Kind = "switch"
+	RepeatStep   Kind = "repeat"
+	WaitStep     Kind = "wait"
+	PromptStep   Kind = "prompt"
+	SetStep      Kind = "set"
+	UnsetStep    Kind = "unset"
+	PrintStep    Kind = "print"
+	ParallelStep Kind = "parallel"
+	AwaitStep    Kind = "await"
 )
 
 // Kind is what the step does, or "" when it sets none or more than one kind.
@@ -333,6 +377,12 @@ func (s Step) Kind() Kind {
 	}
 	if s.Print != "" {
 		kinds = append(kinds, PrintStep)
+	}
+	if len(s.Parallel) > 0 {
+		kinds = append(kinds, ParallelStep)
+	}
+	if len(s.Await) > 0 {
+		kinds = append(kinds, AwaitStep)
 	}
 	if len(kinds) != 1 {
 		return ""
@@ -452,7 +502,7 @@ func Find(flows []Flow, name string) (Flow, bool) {
 	return Flow{}, false
 }
 
-const exactlyOne = "a step sets exactly one of script, call, agent, run, if, repeat, wait, prompt, set, unset and print"
+const exactlyOne = "a step sets exactly one of script, call, agent, run, if, switch, repeat, parallel, await, wait, prompt, set, unset and print"
 
 // Create writes a new, empty flow called name in dir; a name with / makes its folders.
 func Create(dir, name string) (Flow, error) {

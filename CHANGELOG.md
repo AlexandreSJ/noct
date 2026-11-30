@@ -13,6 +13,35 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 ### Added
 
+- Each flow has a terminal of its own, and runs there one run at a time, as a program does. `r` in
+  the inspect runs the flow in it, out of sight while nothing shows it, and the list marks the
+  flow with a spinner while it runs. `t` shows the terminal in place of the chart, and `Esc` goes
+  back to the chart; `T` mirrors it in a pane, the same run, where you can answer its prompts too.
+  Both work before a run: `r` then runs the flow in that terminal, and every view of it follows.
+  `S` stops the run, and `r` on a flow that still runs asks first.
+- While a prompt, an `on_fail: ask` or a debug step waits for you, the spinner stops and `⏸`
+  shows in the list, above the chart and in the terminal's status line, and noct tells you when
+  the terminal is not on screen. The mark goes when you answer.
+- `b` on a step adds a breakpoint (`debug: true` in the YAML, `◆` on its card): a run with you
+  at its terminal stops before the step, shows in the full view what it is about to run and the
+  values it reads, and goes on with `Enter`. Runs by a trigger or by an AI do not stop.
+- The inspect's areas fold and unfold with a click on the key at the right of their first row,
+  the one that folds them from the keyboard (`[ tab ]` for the list, `[ s ]` for the scope,
+  `[ d ]` for the description under the chart), which stays where it is while folded. A click on
+  **flows** focuses the list. Dragging the line between the list, the chart and the scope, the
+  one beside an editor's help, or the description's top line resizes them, and the session keeps
+  the sizes.
+- `v` in the inspect edits the flow's variables, and `C` copies the whole chart, as drawn at the
+  zoom shown, to the clipboard.
+- `c` in the inspect's chart centers it on the step selected.
+- Steps can run at once. A **parallel** step runs its lanes together and waits for them all; a
+  `for each` with `parallel: 4` (**at once** in its form) runs four passes at a time; and
+  `async: true` on a script, command, function call or agent step starts it and goes on, until an
+  **await** step, or the end of the flow, waits for it. Each lane, pass or async step writes its
+  lines after its name, works on a copy of the flow's values and gives back what it changed when
+  it ends, in the order they are written; one that stops the flow stops the others. In the
+  inspect, `A` makes the selected step async, and the chart draws a parallel's lanes side by side.
+
 - `prefix` + `m` (or `shortcut` + `m`, or **move tab** in the search) moves the tab along the
   tab bar: `←`/`→` or `h`/`l` take it a place, and `Enter` or `Esc` ends. A bind of yours on
   `prefix` + `m` is now refused as a noct command: give it another key in the config.
@@ -34,6 +63,26 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 ### Changed
 
+- In the inspect, `X` tests the selected step, which was `t`; `R` adds a trigger, which
+  was `T`; `d` folds the description under the chart, which was `v`.
+- In the inspect's chart, `Shift` + `↑`/`↓` move the step, as `J`/`K` do, instead of selecting a
+  range of steps; a range is still tested with `noct flow run <flow> --steps <from>..<to>`.
+- `Enter` on a flow in the inspect's list opens its chart and folds the list; a click only
+  selects it.
+- The chart's selection follows the flow instead of the screen. `↓` from an `if`, a `switch` or a
+  `repeat` goes into its first branch, and past the branch's end to the step after the block,
+  never across to another branch; `↑` goes back the same way. `←`/`→` go from one branch to the
+  one beside it (an `if`'s yes and no, a `switch`'s cases), going round from the last branch to
+  the first and from the first to the last, and do nothing on the flow's own line.
+  `J`/`K` move a step into and out of a block the same way, never across to another branch, and
+  `H`/`L` (or `Shift` + `←`/`→`) take it to the branch beside, going round too, as `←`/`→` do in
+  the move mode (`m`).
+- `a` on the chart's `‹ end ›` adds a step at the end of the flow; the hints say `a add`.
+- While the inspect's list has the focus, the chart's selection loses the accent color.
+- A step's retry is in its form (`e`), under its own rows, instead of on `R`.
+- The inspect has no boxes inside it: the list, the chart, the scope, the details and the
+  editors are told apart by lines that meet the pane's frame, which leaves more room to the chart.
+  The pane's title is the flow selected.
 - A new tab (`prefix` + `t`) opens right after the current one instead of at the end of the
   tab bar.
 - In a flow's expressions, `+` with a text written in quotes joins texts, as in a program:
@@ -48,6 +97,7 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 ### Fixed
 
+- `d` and `s` in the inspect fold the description and the scope while the list has the focus too.
 - A secret variable's value, its default or a secret prompt's last answer, shows as `••••` in
   the inspect's scope and in the variables beside a step's form, as everywhere else; so do a
   secret prompt's default in its details and a secret param's default in a step's notes.

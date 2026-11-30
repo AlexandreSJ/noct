@@ -34,18 +34,21 @@ type inspectEditor interface {
 // editorHelpWidth is the help pane beside an editor, in panels wide enough for both.
 const editorHelpWidth = 40
 
-// drawEditor frames the editor in area, with its help beside it when there is room.
+// drawEditor draws the editor in area under its title's rule, with its help beside it when there is room.
 func (p *inspectPanel) drawEditor(screen uv.Screen, area image.Rectangle) {
 	pal := &p.app.palette
-	helpBeside := !p.helpHidden && area.Dx() >= editorHelpWidth+40
+	helpBeside := !p.helpHidden && area.Dx() >= leastSideWidth+40
+	drawRule(screen, area.Min.X, area.Max.X, area.Min.Y, p.editor.title(), "", pal.focusedFrame, pal.focusedTitle)
 	if helpBeside {
-		helpArea := image.Rect(area.Max.X-editorHelpWidth, area.Min.Y, area.Max.X, area.Max.Y)
-		area.Max.X = helpArea.Min.X
-		drawFrame(screen, helpArea, "help", pal.unfocusedFrame, pal.panelHeading)
-		drawWrappedLines(screen, helpArea.Inset(1), p.editor.help())
+		width := min(p.helpCols(), area.Dx()-40)
+		help := image.Rect(area.Max.X-width, area.Min.Y, area.Max.X, area.Max.Y)
+		area.Max.X = help.Min.X
+		drawDivider(screen, help.Min.X, help.Min.Y+1, help.Max.Y, pal.unfocusedFrame)
+		p.edge("help", image.Rect(help.Min.X, help.Min.Y+1, help.Min.X+1, help.Max.Y))
+		drawRule(screen, help.Min.X+1, help.Max.X, help.Min.Y, "help", "", pal.unfocusedFrame, pal.panelHeading)
+		drawWrappedLines(screen, image.Rect(help.Min.X+1, help.Min.Y+1, help.Max.X, help.Max.Y), p.editor.help())
 	}
-	drawFrame(screen, area, p.editor.title(), pal.focusedFrame, pal.focusedTitle)
-	p.editor.draw(screen, area.Inset(1), helpBeside)
+	p.editor.draw(screen, image.Rect(area.Min.X, area.Min.Y+1, area.Max.X, area.Max.Y), helpBeside)
 }
 
 // drawWrappedLines writes lines from the top of area, each wrapped to its width, as many as fit.

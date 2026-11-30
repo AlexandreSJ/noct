@@ -36,24 +36,18 @@ func screenText(a *App) string {
 
 const threeSteps = "steps:\n  - {id: one, run: printf 1}\n  - {id: two, run: 'echo $one.output'}\n  - {id: three, run: printf 3}\n"
 
-// Shift+down selects the next step too, t tests the range, and esc leaves just the step;
-// w pans the chart with the arrows until esc.
-func TestInspectTestsARangeOfSteps(t *testing.T) {
+// X tests the selected step; w pans the chart with the arrows until esc.
+func TestInspectTestsTheSelectedStep(t *testing.T) {
 	a := testApp(t)
 	l := recordLaunches(a)
 	saveFlow(t, "trio", threeSteps)
 	pressDrawn(a, prefixPress, letter('i'), tabPress)
 	inspect := a.currentTab().focused
-	pressDrawn(a, shiftDownPress, letter('t'))
-	if got := l.last(t).argv[1:]; !slices.Equal(got, []string{"flow", "run", "trio", "--steps", "0..1"}) {
-		t.Fatalf("t on a range ran %v", got)
+	pressDrawn(a, letter('X'))
+	if got := l.last(t).argv[1:]; !slices.Equal(got, []string{"flow", "run", "trio", "--steps", "0"}) {
+		t.Fatalf("X ran %v", got)
 	}
 	a.focusPane(a.currentTab(), inspect) // the test's run took the focus
-	pressDrawn(a, escPress, letter('t'))
-	a.focusPane(a.currentTab(), inspect)
-	if got := l.last(t).argv[1:]; !slices.Equal(got, []string{"flow", "run", "trio", "--steps", "1"}) {
-		t.Errorf("t after esc ran %v", got)
-	}
 	p := a.currentTab().views[inspect].(*inspectPanel)
 	pan := p.pan
 	pressDrawn(a, letter('w'), rightPress)
@@ -122,29 +116,17 @@ func TestInspectShowsTheTimeouts(t *testing.T) {
 	}
 }
 
-// A range belongs to its flow: choosing another flow in the list starts without one.
-func TestRangeEndsWithItsFlow(t *testing.T) {
-	a := testApp(t)
-	l := recordLaunches(a)
-	saveFlow(t, "a-trio", threeSteps)
-	saveFlow(t, "b-trio", threeSteps)
-	pressDrawn(a, prefixPress, letter('i'), enterPress, shiftDownPress)
-	p := a.currentTab().focusedView().(*inspectPanel)
-	p.focusChart = false // back to the list without esc, as a click on it does
-	pressDrawn(a, downPress, enterPress)
-	p.selected = stepKey("1") // as a click on the step does
-	pressDrawn(a, letter('t'))
-	if got := l.last(t).argv[1:]; !slices.Equal(got, []string{"flow", "run", "b-trio", "--steps", "1"}) {
-		t.Errorf("t in the other flow ran %v", got)
-	}
-}
-
-// Moving a step ends the range, whose steps moved.
-func TestMovingAStepEndsTheRange(t *testing.T) {
+// Shift with the arrows moves the step, as J and K do, never selecting more than one.
+func TestShiftArrowsMoveTheStep(t *testing.T) {
 	a := testApp(t)
 	saveFlow(t, "trio", threeSteps)
-	pressDrawn(a, prefixPress, letter('i'), tabPress, shiftDownPress, letter('J'))
-	if p := a.currentTab().focusedView().(*inspectPanel); p.anchor != "" {
-		t.Errorf("the range still starts at %q after J", p.anchor)
+	pressDrawn(a, prefixPress, letter('i'), tabPress, shiftDownPress)
+	p := a.currentTab().focusedView().(*inspectPanel)
+	if steps := loadFlowSteps(t, "trio"); steps[0].ID != "two" || steps[1].ID != "one" || p.selected != stepKey("1") {
+		t.Fatalf("shift+down: steps %s %s, selected %q", steps[0].ID, steps[1].ID, p.selected)
+	}
+	pressDrawn(a, uv.KeyPressEvent{Code: uv.KeyUp, Mod: uv.ModShift})
+	if steps := loadFlowSteps(t, "trio"); steps[0].ID != "one" || p.selected != stepKey("0") {
+		t.Errorf("shift+up: first step %s, selected %q", steps[0].ID, p.selected)
 	}
 }
