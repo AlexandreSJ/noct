@@ -1138,3 +1138,32 @@ O caso da home (sem caracteres largos) não se reproduz no emulador: a sequênci
 
 **Consequências.** Um fluxo pode fazer em segundos o que fazia em minutos, sem um segundo fluxo. O join na ordem escrita deixa duas raias que mudam a mesma variável sem corrida, mas a última escrita ganha; quem precisa das duas usa nomes próprios. As partes não têm a entrada do terminal: um comando que a lê recebe o fim do arquivo. Um passo com `pane: new` numa parte cancelada não é fechado. Um noct mais antigo recusa `parallel`, `await` e `async`.
 
+
+## ADR-079 — Plugins: ferramentas do usuário descritas por manifesto, nunca carregadas no daemon
+
+**Contexto.** O mantenedor quer ligar ao noct ferramentas de terminal de outros projetos (as da Charm, lazygit, dante, e as feitas em Rust, C ou Python) para mudar as teclas delas, automatizá-las, chegar a elas de qualquer parte do noct e ampliar o que o noct faz. Muitas dessas ferramentas não têm config de teclas, e algumas brigam com as do noct: o dante usa `Ctrl+Space`, o prefixo padrão, e `Alt` + tecla, o atalho direto padrão, fixos no código dele. As binds próprias (ADR-057) já abrem uma ferramenta numa tecla, mas não guardam as teclas, as ações nem os fluxos dela. O ADR-062 vale sem mudança: o noct não mostra, não recomenda nem instala programas. A proposta completa, com exemplos e as telas, está em [plugins.md](plugins.md) (em inglês, a pedido do mantenedor).
+
+**Decisão.**
+- Um plugin é uma pasta com um `plugin.yaml` que descreve uma ferramenta que o usuário já instalou: o binário (com a versão, ou `(not found)`, como nos scripts), como abrir (`run` com o contexto do noct lido com `$`, como nos fluxos (ADR-074): `$cwd`, `$file`, `$selection`; e onde: `float`, `pane` ou `tab`), as teclas e as ações. O programa roda num painel, como qualquer outro; o noct nunca carrega código de terceiros no daemon e não instala a ferramenta.
+- Três níveis, cada um contendo o anterior:
+  1. **Integração:** só o manifesto. Funciona com qualquer programa, de qualquer linguagem, sem mudar o programa.
+  2. **Pacote:** o manifesto mais scripts, fluxos, funções, binds sugeridas e modelos da config da própria ferramenta (teclas, tema, caminhos), adicionados e removidos juntos.
+  3. **Mod:** um programa à parte que pede coisas ao noct. O leve chama a CLI do noct (`noct run`, `noct flow run`) pelo sistema de extensão da própria ferramenta; o completo fala as operações do MCP por um socket local, com a mesma política e as mesmas aprovações, e uma lista de permissões por mod.
+- Teclas, nesta ordem de preferência: gerar a config nativa da ferramenta quando ela tem uma; senão, traduzir no noct (a tecla apertada vira outra antes de chegar ao programa); e `passthrough`, as teclas que o noct deixa para a ferramenta enquanto ela tem foco, uma trava (`prefixo` + `b`) automática e só para aquelas teclas.
+- Cada ação de um plugin, por linha de comando (`cmd`) ou por teclas (`send`), aparece de uma vez na busca, nas binds, nos passos de fluxo e no MCP, cada lugar ligável pelo usuário; no MCP, sob a política existente.
+- O usuário configura tudo pela view **Plugins**, com formulários, como no config e no inspect; o YAML continua sendo a fonte da verdade e pode ser escrito à mão. A view lista só os plugins que o usuário adicionou. Eles entram pelo `+ add` (o usuário diz o programa; o noct acha o binário, a versão e a ajuda), por um rascunho da IA que só vale depois de promovido, ou importando uma pasta ou um repositório git, que mostra antes o que vai adicionar e rodar.
+- O noct não traz plugins prontos nem uma lista deles. Os do usuário ficam em `~/.local/share/noct/plugins/`, e os de um projeto em `.noct/plugins/`. O conteúdo de um pacote que poderia rodar sozinho (binds, triggers) chega desligado.
+
+**Alternativas.**
+- Carregar plugins em Go (`plugin`): só no Linux, exige o mesmo compilador e as mesmas versões de dependências, e não isola nada; um plugin com defeito derrubaria o daemon com todas as sessões.
+- Pedir ao usuário que altere o código-fonte de cada ferramenta para trocar teclas ou caminhos: cada atualização da ferramenta quebraria a alteração.
+- Plugins como WebAssembly ou num interpretador embutido: uma dependência grande e uma API nova para manter, para o que a CLI e o protocolo do MCP já fazem com um processo à parte.
+- Plugins oficiais embutidos para ferramentas conhecidas: seria recomendar ferramentas, o que o ADR-062 tirou.
+
+**Consequências.**
+- Os níveis 1 e 2 não dependem da linguagem da ferramenta nem de como ela foi instalada; o que muda por ferramenta é quais teclas ela decodifica e se ela tem config própria.
+- A tradução de teclas só troca uma tecla por outra que a ferramenta já entende, vale em todas as telas e modos dela (o noct não vê o estado interno de um editor modal), não alcança o mouse e só manda o que a ferramenta decodifica: sem o protocolo de teclado do kitty, `ctrl+shift+g` chega como `ctrl+g`. Letras simples atrapalham a digitação na ferramenta; as traduções úteis usam `ctrl` ou `alt`.
+- Ações por teclas são frágeis até existirem os passos `send_keys` e `wait_screen`; ações por linha de comando são as preferidas.
+- Teclas e flags das ferramentas mudam entre versões, e quem mantém o plugin é quem o escreveu.
+- As binds próprias continuam lendo valores com `{{.nome}}`; passar para `$nome`, como fluxos e plugins, é uma decisão à parte.
+- Fica para depois: como um mod completo se identifica ao noct.

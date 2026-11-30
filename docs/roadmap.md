@@ -116,6 +116,20 @@ Sem compromisso nem ordem:
 - **OSC 7** como segunda fonte do diretório, para o macOS e para saber quando ele é de outra máquina.
 - **Painéis sem foco esmaecidos**, estilo de borda no tema (fina, arredondada, grossa, nenhuma), ícone por tipo de painel no título.
 
+## Fase 6 — Plugins
+
+Ferramentas que o usuário já instalou, ligadas ao noct por um manifesto: como abrir, teclas, ações e o conteúdo que vem com elas (ver [plugins.md](plugins.md) e ADR-079). O noct continua sem mostrar, recomendar ou instalar programas (ADR-062).
+
+1. **Básico do nível 1:** leitura do `plugin.yaml`, versão ou `(not found)`, `run` com contexto (`$cwd`, `$selection`, `$file`) e lugar (`float`, `pane`, `tab`), e a view Plugins com formulários.
+2. **Ações em todo lugar:** cada ação na busca, nas binds, nos passos de fluxo e no MCP.
+3. **Teclas:** tradução e `passthrough` por ferramenta.
+4. **Nível 2:** pacotes com scripts, fluxos, funções, binds sugeridas, modelos de config e o tema do noct passado à ferramenta.
+5. **Passos de tela:** `send_keys` e `wait_screen` nos fluxos, e um seletor em TUI (gum, fzf, yazi) como entrada de fluxo.
+6. **Nível 3:** o socket local com as operações do MCP e permissões por mod.
+7. **Compartilhar:** importar plugins de pastas e repositórios git.
+
+**Pronto quando:** lazygit, dante e uma ferramenta em Rust ou Python, instaladas pelo usuário, são ligadas e abertas pela view Plugins sem editar YAML; o `Ctrl+Space` do dante chega a ele pela tradução sem tirar o prefixo do noct; e uma ação do dante roda num fluxo e pelo MCP.
+
 ## Dívida técnica
 
 O que a revisão de novembro de 2026 achou e não corrigiu, por pedir uma decisão de design ou mais que uma correção pontual. As correções feitas estão no `CHANGELOG.md`, no ADR-060 e no ADR-061.

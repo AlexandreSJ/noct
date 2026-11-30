@@ -124,7 +124,7 @@ Pedido: instalar ferramentas de fora (as da Charm, por exemplo) para rodar dentr
 | Mods de usuário que desenham na TUI | Código de terceiros dentro do noct. Em Go não há carregamento seguro de código (`plugin` só Linux, mesma versão de compilador, sem isolamento). O caminho viável é um mod ser **um programa à parte** que fala com o noct: desenha no próprio painel (já funciona, é um terminal) e pede coisas ao workspace pelo mesmo protocolo do MCP (`list_panes`, `run`, `send_input`), com a política e as aprovações que já existem. | Média para o protocolo (o socket do MCP já existe; falta um cliente local e um manifesto de permissões). Alta para qualquer coisa que mude o desenho do próprio noct (bordas, barra de tabs), que fica fora. |
 | Distribuição | Baixar mods de um repositório, versões, atualização. | Alta, e com risco de segurança (código de terceiros rodando com o usuário). Fora do plano; se voltar, com assinatura ou só de fontes que o usuário adiciona. |
 
-Conclusão: é possível sem reestruturar o noct. Ferramentas e painéis cabem nas binds; mods são programas em painéis que usam o protocolo do MCP. O que não cabe é código de terceiros rodando dentro do daemon.
+Conclusão: é possível sem reestruturar o noct. Ferramentas e painéis cabem nas binds; mods são programas em painéis que usam o protocolo do MCP. O que não cabe é código de terceiros rodando dentro do daemon. A proposta que segue deste mapa está em [plugins.md](plugins.md) (ADR-079).
 
 ## Decisões de construção
 

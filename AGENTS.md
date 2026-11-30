@@ -50,5 +50,6 @@
 | Writing a flow or script YAML by hand | `docs/writing-flows.md` |
 | MCP and AI policy (phase 3) | `docs/mcp.md` |
 | Setup, custom binds and the demo | `docs/instalador.md` |
+| Plugins for the user's tools (phase 6) | `docs/plugins.md` |
 | Library bugs and workarounds | ADR-011 in `docs/decisoes.md` |
 | Images from pane programs | ADR-014 in `docs/decisoes.md` |
