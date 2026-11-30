@@ -11,6 +11,8 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 ## Unreleased
 
+## v0.4.1 - 2026-11-30
+
 ### Added
 
 - Each flow has a terminal of its own, and runs there one run at a time, as a program does. `r` in
