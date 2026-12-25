@@ -435,7 +435,7 @@ func (a *App) agentLines(textWidth int) ([]agentsLine, string) {
 			lines = append(lines, agentsLine{label: line, style: aboutStyle, row: -1})
 		}
 	}
-	return lines, a.hint("agents", hints)
+	return lines, a.footer("agents", hints)
 }
 
 // modelRowsHeight is how many models the picker shows at once: what the screen holds below the
@@ -457,7 +457,7 @@ func (a *App) modelLines(m *modelPicker) ([]agentsLine, string) {
 		lines = append(lines, agentsLine{label: "filter", row: -2}, agentsLine{row: -1})
 	}
 	if m.loading {
-		return append(lines, agentsLine{label: "loading…", style: pal.panelMuted, row: -1}), a.hint("agents", "esc back")
+		return append(lines, agentsLine{label: "loading…", style: pal.panelMuted, row: -1}), a.footer("agents", "esc back")
 	}
 	rows := m.shown()
 	height := min(len(rows), a.modelRowsHeight())
@@ -489,7 +489,7 @@ func (a *App) modelLines(m *modelPicker) ([]agentsLine, string) {
 	if len(m.models) == 0 {
 		lines = append(lines, agentsLine{row: -1}, agentsLine{label: "no models listed", style: pal.panelMuted, row: -1})
 	}
-	return lines, a.hint("agents", hints)
+	return lines, a.footer("agents", hints)
 }
 
 func (a *App) drawAgents(screen uv.Screen) {

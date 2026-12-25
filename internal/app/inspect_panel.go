@@ -794,24 +794,24 @@ func (p *inspectPanel) Draw(screen uv.Screen, area uv.Rectangle) {
 
 func (p *inspectPanel) hints() string {
 	if p.editor != nil {
-		return p.app.hint("flow-editor", p.editor.hints())
+		return p.app.footer("flow-editor", p.editor.hints())
 	}
 	if p.shownRun() != nil {
-		return p.app.hint("flows", flowRunHints)
+		return p.app.footer("flows", flowRunHints)
 	}
 	if !p.focusChart {
-		return p.app.hint("flows", flowsListHints)
+		return p.app.footer("flows", flowsListHints)
 	}
 	if p.moving {
-		return p.app.hint("flows", flowMoveHints)
+		return p.app.footer("flows", flowMoveHints)
 	}
 	if p.panning {
-		return p.app.hint("flows", flowPanHints)
+		return p.app.footer("flows", flowPanHints)
 	}
 	if block, ok := p.selectedBlock(); ok && block.isInsertion() {
-		return p.app.hint("flows", flowGapHints)
+		return p.app.footer("flows", flowGapHints)
 	}
-	return p.app.hint("flows", flowStepHints)
+	return p.app.footer("flows", flowStepHints)
 }
 
 // chartHintRows are the most rows the chart's hints take, whatever block is selected: hints

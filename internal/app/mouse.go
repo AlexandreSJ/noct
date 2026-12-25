@@ -166,6 +166,10 @@ func (a *App) handleClick(event uv.MouseEvent) {
 	m := event.Mouse()
 	// A release outside the window may never arrive; a new click ends that drag or selection.
 	a.drag, a.selection, a.mouseHeld, a.popupSel = nil, nil, nil, nil
+	point := image.Pt(m.X, m.Y)
+	if m.Button == uv.MouseLeft && (a.pressHintAt(point) || a.closePopupOutside(point)) {
+		return
+	}
 	if before := a.mode; isPopupMode(before) {
 		defer func() {
 			if a.mode == before && m.Button == uv.MouseLeft {
@@ -188,6 +192,10 @@ func (a *App) handleClick(event uv.MouseEvent) {
 		}
 	case choiceMode:
 		a.clickChoice(image.Pt(m.X, m.Y))
+	case confirmMode:
+		if m.Button == uv.MouseLeft {
+			a.clickConfirm(image.Pt(m.X, m.Y))
+		}
 	case finderMode:
 		a.clickFinder(image.Pt(m.X, m.Y))
 	case normalMode, scrollMode:
@@ -199,6 +207,17 @@ func (a *App) handleClick(event uv.MouseEvent) {
 		}
 		a.clickInWorkspace(event)
 	}
+}
+
+// closePopupOutside closes the popup open when the click is outside it, as esc does there: a
+// popup over another goes back to it, and one that asks before losing what was typed asks.
+func (a *App) closePopupOutside(point image.Point) bool {
+	if !isPopupMode(a.mode) || a.popupArea.Empty() || point.In(a.popupArea) {
+		return false
+	}
+	esc, _ := keyEvent("esc")
+	a.handleKey(esc)
+	return true
 }
 
 // clickInWorkspace handles a click below the tab bar, on the panes.
@@ -221,6 +240,9 @@ func (a *App) clickInWorkspace(event uv.MouseEvent) {
 	}
 	a.focusPane(t, id)
 	t.raise(id)
+	if m.Button == uv.MouseLeft && a.clickRerun(t, id, point) {
+		return
+	}
 	frame, _ := t.frameOf(id, a.workspaceArea())
 	content := contentRect(frame)
 	if m.Button == uv.MouseLeft && m.Mod.Contains(uv.ModCtrl) && point.In(content) && a.openLinkAt(t, id, point) {

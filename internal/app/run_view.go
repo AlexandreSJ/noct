@@ -166,20 +166,20 @@ func (v *runView) status() (string, uv.Style) {
 	views := ""
 	if t, ok := v.terminal.(viewed); ok {
 		if has, full := t.Views(); has {
-			views = map[bool]string{true: "  tab clean view", false: "  tab full view"}[full]
+			views = map[bool]string{true: "  {tab} clean view", false: "  {tab} full view"}[full]
 		}
 	}
 	switch {
 	case v.waiting:
-		return "⏸ waits for your answer  ctrl+c stops" + views, v.palette.status
+		return footerText("⏸ waits for your answer  {ctrl+c} stops" + views), v.palette.status
 	case v.running:
-		return "running  ctrl+c stops" + views, v.palette.panelMuted
+		return footerText("running  {ctrl+c} stops" + views), v.palette.panelMuted
 	case v.idle():
-		return "r runs it  enter close", v.palette.panelMuted
+		return footerText("{r} runs it  {enter} close"), v.palette.panelMuted
 	case v.exitCode == 0:
-		return "✓ done  r run again  enter close" + views, v.palette.success
+		return footerText("✓ done  {r} run again  {enter} close" + views), v.palette.success
 	}
-	return fmt.Sprintf("✗ exit %d  r run again  enter close", v.exitCode) + views, v.palette.failure
+	return footerText(fmt.Sprintf("✗ exit %d  {r} run again  {enter} close", v.exitCode) + views), v.palette.failure
 }
 
 // FooterRows is the status line: it is not part of the script's output, so it is not selected.

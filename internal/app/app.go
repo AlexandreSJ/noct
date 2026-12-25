@@ -125,6 +125,10 @@ type App struct {
 	popupSel     *popupSelection
 	popupArea    image.Rectangle
 	drawingPopup bool
+	// hintSpots are where the frame drew footers' keys, which a click presses; drawingPane is the
+	// pane being drawn, whose they are.
+	hintSpots   []hintSpot
+	drawingPane layout.PaneID
 	// paneTitles are where the frame being drawn put each pane's title, which hovering animates.
 	paneTitles map[layout.PaneID]image.Rectangle
 	// flowHistories are each flow's files before the inspect's changes, to undo and redo them.

@@ -183,7 +183,7 @@ func (f *paramsForm) labelWidth() int {
 func (a *App) drawForm(screen uv.Screen) {
 	f := &a.form
 	area := image.Rect(0, 0, a.size.X, a.size.Y)
-	hints := a.hint("form", f.hints())
+	hints := a.footer("form", f.hints())
 	inner := a.drawPanel(screen, centeredRect(area, 64, panelHeight(len(f.fields)+4+moreHintRows(hints, 64))), f.title)
 	valueX := inner.Min.X + f.labelWidth() + 3
 	for i, p := range f.fields {

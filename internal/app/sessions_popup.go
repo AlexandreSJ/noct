@@ -136,7 +136,7 @@ func (a *App) drawSessions(screen uv.Screen) {
 	if a.sessionFilter != "" {
 		title += " · filter: " + a.sessionFilter
 	}
-	hints := a.hint("sessions", sessionHints)
+	hints := a.footer("sessions", sessionHints)
 	more := moreHintRows(hints, sessionPanelWidth)
 	inner := a.drawPanel(screen, centeredRect(area, sessionPanelWidth, panelHeight(rows+2+more)), title)
 	if len(a.sessionRows) == 0 {

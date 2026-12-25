@@ -248,24 +248,28 @@ func mark(on bool) string {
 }
 
 func (a *App) setupHints() string {
+	return footerText(a.setupHintTemplate())
+}
+
+func (a *App) setupHintTemplate() string {
 	switch a.setup.step {
 	case setupStart:
-		return "↑↓ select  enter choose  esc close"
+		return "{up}{down} select  {enter} choose  esc close"
 	case setupKeys:
-		return "↑↓ select  ←→ change  enter next  s skip  esc back"
+		return "{up}{down} select  {left}{right} change  {enter} next  {s} skip  esc back"
 	case setupThemes:
-		return "↑↓ select  space offer  a all or none  enter use it  m mode  b background  s skip  esc back"
+		return "{up}{down} select  {space} offer  {a} all or none  {enter} use it  {m} mode  {b} background  {s} skip  esc back"
 	case setupDemo:
-		return "space on or off  enter next  s skip  esc back"
+		return "{space} on or off  {enter} next  {s} skip  esc back"
 	case setupMCP:
-		return "↑↓ select  space mark  enter next  s skip  esc back"
+		return "{up}{down} select  {space} mark  {enter} next  {s} skip  esc back"
 	case setupBinds:
 		if a.configPanel.bindCapture.custom != nil {
 			return "esc cancel"
 		}
-		return "↑↓ select  enter choose  s skip  esc back"
+		return "{up}{down} select  {enter} choose  {s} skip  esc back"
 	case setupSummary:
-		return "enter save  esc back"
+		return "{enter} save  esc back"
 	}
-	return "↑↓ select  enter next  s skip  esc back"
+	return "{up}{down} select  {enter} next  {s} skip  esc back"
 }

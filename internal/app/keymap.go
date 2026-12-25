@@ -625,11 +625,24 @@ func (k keymap) actionKeys(context string, action keyAction) []string {
 // "{enter} run", becomes the key in the same place among its action's keys, or nothing when the
 // action has fewer; braces next to each other make a group, as in "{up}{down} select".
 func (a *App) hint(context, text string) string {
+	return a.hintText(context, text, false)
+}
+
+// footer is hint for a footer, whose keys a click presses: each key is marked, as markKey does.
+func (a *App) footer(context, text string) string {
+	return markEsc(a.hintText(context, text, true))
+}
+
+func (a *App) hintText(context, text string, marked bool) string {
 	c, _ := keyContextNamed(context)
 	var out strings.Builder
 	var group []string
 	flush := func() {
-		out.WriteString(joinKeys(group))
+		if marked {
+			out.WriteString(joinMarkedKeys(group))
+		} else {
+			out.WriteString(joinKeys(group))
+		}
 		group = nil
 	}
 	for text != "" {
@@ -673,21 +686,34 @@ func (a *App) keyAt(c keyContext, defaultKey string) string {
 // joinKeys writes a group of keys: together when each is one character or they share their
 // modifiers (shift+↑↓), and apart with / otherwise.
 func joinKeys(keys []string) string {
+	return stripMarks(joinMarkedKeys(keys))
+}
+
+// joinMarkedKeys is joinKeys with each key marked; in a group written together, as shift+↑↓,
+// the first mark holds the shared modifiers and the next ones only their key.
+func joinMarkedKeys(keys []string) string {
 	keys = slices.DeleteFunc(keys, func(key string) bool { return key == "" })
 	if len(keys) < 2 {
-		return strings.Join(keys, "")
+		return strings.Join(markEach(keys), "")
 	}
-	modifiers := func(key string) string { return key[:strings.LastIndexByte(key, '+')+1] }
-	shared := modifiers(keys[0])
-	var bare []string
-	for _, key := range keys {
+	shared := keyModifiers(keys[0])
+	bare := []string{keys[0]}
+	for _, key := range keys[1:] {
 		rest := strings.TrimPrefix(key, shared)
-		if modifiers(key) != shared || utf8.RuneCountInString(rest) != 1 {
-			return strings.Join(keys, "/")
+		if keyModifiers(key) != shared || utf8.RuneCountInString(rest) != 1 || utf8.RuneCountInString(strings.TrimPrefix(keys[0], shared)) != 1 {
+			return strings.Join(markEach(keys), "/")
 		}
 		bare = append(bare, rest)
 	}
-	return shared + strings.Join(bare, "")
+	return strings.Join(markEach(bare), "")
+}
+
+// keyModifiers are the modifiers a key name starts with, as ctrl+shift+.
+func keyModifiers(key string) string {
+	if len(key) > 1 && strings.HasSuffix(key, "+") { // the + key itself
+		key = key[:len(key)-1]
+	}
+	return key[:strings.LastIndexByte(key, '+')+1]
 }
 
 func prettyKey(key string) string {

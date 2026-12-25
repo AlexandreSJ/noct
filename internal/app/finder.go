@@ -149,7 +149,7 @@ func fuzzyScore(query, text string) (int, bool) {
 
 func (a *App) drawFinder(screen uv.Screen) {
 	f := &a.finder
-	hints := a.hint("search", finderHints)
+	hints := a.footer("search", finderHints)
 	inner := a.drawPanel(screen, a.finderPanel(), f.title)
 	x := drawText(screen, inner.Min.X+1, inner.Min.Y, inner.Max.X, "› ", a.palette.panelHeading)
 	f.query.draw(screen, x, inner.Min.Y, inner.Max.X-1-x, false, a.palette.typing(), a.palette.selectedRow)

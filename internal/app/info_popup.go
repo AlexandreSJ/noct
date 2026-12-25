@@ -144,12 +144,12 @@ func (a *App) drawInfo(screen uv.Screen) {
 func (a *App) infoHints(total, visible int) string {
 	p := &a.info
 	if p.filter.typing {
-		return a.hint("info", "{enter} keep  esc clear")
+		return a.footer("info", "{enter} keep  esc clear")
 	}
 	hints := "{f} filter  esc closes"
 	if total > visible {
 		end := min(p.first+visible, total)
 		hints = fmt.Sprintf("{up}{down} scroll  {pgup}{pgdown} page  {f} filter  esc closes  %d-%d of %d", p.first+1, end, total)
 	}
-	return a.hint("info", hints)
+	return a.footer("info", hints)
 }

@@ -1003,7 +1003,7 @@ func (a *App) configHints() string {
 	case p.page == bindsPage:
 		hints = bindsHints
 	}
-	return a.hint("config", hints)
+	return a.footer("config", hints)
 }
 
 // drawConfigHints writes the hints on the last rows of the panel's inside.

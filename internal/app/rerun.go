@@ -59,40 +59,83 @@ func (a *App) offerRerun(id layout.PaneID, command string) {
 	}
 }
 
-// handleRerunKey answers the box over the focused terminal: enter types the command into the
-// shell, so it lands in the shell's history and the shell stays when it ends; esc forgets it.
-// Other keys wait for an answer.
+// handleRerunKey answers the box over the focused terminal: enter runs the command again, esc
+// forgets it. Other keys wait for an answer.
 func (a *App) handleRerunKey(t *tab, key uv.KeyPressEvent) {
-	sh := a.shells[t.focused]
 	key, ok := a.keymap.resolve("rerun", key)
 	switch {
 	case !ok:
 	case key.MatchString("enter"):
-		typeInView(t.focusedView(), sh.rerun, true)
-		sh.rerun = ""
+		a.answerRerun(t, t.focused, true)
 	case key.MatchString("esc"):
-		sh.rerun = ""
+		a.answerRerun(t, t.focused, false)
 	}
 }
 
-// drawRerun shows, centered over a terminal, what it ran before and how to run it again: the
-// command stands out in bold behind a prompt mark, and the keys in the accent beside their muted
-// labels, so neither hides among the rest.
-func (a *App) drawRerun(screen uv.Screen, content image.Rectangle, command string) {
+// answerRerun types the command into the terminal's shell, so it lands in the shell's history
+// and the shell stays when it ends, or forgets it.
+func (a *App) answerRerun(t *tab, id layout.PaneID, run bool) {
+	sh := a.shells[id]
+	if run {
+		typeInView(t.views[id], sh.rerun, true)
+	}
+	sh.rerun = ""
+}
+
+// rerunButtons are the box's answers: run again, while a key runs it, and cancel.
+func (a *App) rerunButtons(t *tab, id layout.PaneID) []button {
+	buttons := []button{
+		{keys: "{enter}", label: "run again", press: func() { a.answerRerun(t, id, true) }},
+		{keys: "esc", label: "cancel", press: func() { a.answerRerun(t, id, false) }},
+	}
+	if a.hint("rerun", "{enter}") == "" {
+		buttons = buttons[1:]
+	}
+	return buttons
+}
+
+// rerunLayout is where the box over the terminal id shows, centered in its content, and its
+// buttons' places; false when the terminal offers nothing.
+func (a *App) rerunLayout(t *tab, id layout.PaneID) (image.Rectangle, []image.Rectangle, bool) {
+	command := a.pendingRerun(id)
+	frame, shown := t.frameOf(id, a.workspaceArea())
+	if command == "" || !shown {
+		return image.Rectangle{}, nil, false
+	}
+	buttons := a.rerunButtons(t, id)
+	width := max(a.buttonsWidth("rerun", buttons), ansi.StringWidth(rerunPrompt+command))
+	box := centeredRect(contentRect(frame), width+6, panelHeight(3))
+	inner := box.Inset(2)
+	return box, a.buttonRects(inner, inner.Min.Y+2, "rerun", buttons), true
+}
+
+// clickRerun answers the box over the terminal id as the button clicked; a click elsewhere on
+// the box does nothing, and one beside it goes on to the terminal. It tells whether the box took
+// the click.
+func (a *App) clickRerun(t *tab, id layout.PaneID, point image.Point) bool {
+	box, rects, offered := a.rerunLayout(t, id)
+	if !offered || !point.In(box) {
+		return false
+	}
+	if i, ok := buttonAt(rects, point); ok {
+		a.rerunButtons(t, id)[i].press()
+	}
+	return true
+}
+
+// drawRerun shows, centered over a terminal, what it ran before and the buttons that run it
+// again or forget it: the command stands out in bold behind a prompt mark.
+func (a *App) drawRerun(screen uv.Screen, t *tab, id layout.PaneID) {
+	box, _, offered := a.rerunLayout(t, id)
+	if !offered {
+		return
+	}
 	pal := a.palette
-	hints := []styledText{
-		{a.hint("rerun", "{enter}"), pal.focusedTitle}, {" run again", pal.panelMuted},
-		{"  ·  ", pal.panelMuted},
-		{"esc", pal.focusedTitle}, {" cancel", pal.panelMuted},
-	}
-	if hints[0].text == "" {
-		hints = hints[3:]
-	}
-	width := max(styledWidth(hints), ansi.StringWidth(rerunPrompt+command))
-	box := a.drawPanel(screen, centeredRect(content, width+6, panelHeight(3)), "run again?")
-	line := ansi.Truncate(command, box.Dx()-ansi.StringWidth(rerunPrompt), "…")
-	drawStyledCentered(screen, box, box.Min.Y, []styledText{{rerunPrompt, pal.focusedTitle}, {line, pal.panelHeading}})
-	drawStyledCentered(screen, box, box.Min.Y+2, hints)
+	inner := a.drawPanel(screen, box, "run again?")
+	command := a.pendingRerun(id)
+	line := ansi.Truncate(command, inner.Dx()-ansi.StringWidth(rerunPrompt), "…")
+	drawStyledCentered(screen, inner, inner.Min.Y, []styledText{{rerunPrompt, pal.focusedTitle}, {line, pal.panelHeading}})
+	a.drawButtons(screen, inner, inner.Min.Y+2, "rerun", a.rerunButtons(t, id))
 }
 
 // styledText is a piece of a line drawn in its own style.
