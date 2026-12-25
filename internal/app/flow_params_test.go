@@ -334,7 +334,7 @@ func TestTheParamsTableLeavesNoctFree(t *testing.T) {
 		t.Fatal("prefix+shift+tab did not come back")
 	}
 	openParamsTable(t, a)
-	if hints := a.currentTab().focusedView().(*inspectPanel).hints(); !strings.Contains(hints, "esc close") || strings.Contains(hints, "\n") {
+	if hints := stripMarks(a.currentTab().focusedView().(*inspectPanel).hints()); !strings.Contains(hints, "esc close") || strings.Contains(hints, "\n") {
 		t.Errorf("hints %q", hints)
 	}
 }

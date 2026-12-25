@@ -53,7 +53,7 @@ func (a *App) handleChoiceKey(key uv.KeyPressEvent) {
 
 func (a *App) drawChoice(screen uv.Screen) {
 	c := &a.choice
-	hints := a.hint("choice", choiceHints)
+	hints := a.footer("choice", choiceHints)
 	inner := a.drawPanel(screen, a.choicePanel(), c.title)
 	for i, option := range c.options {
 		style := a.palette.panelText

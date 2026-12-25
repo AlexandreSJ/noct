@@ -80,13 +80,17 @@ func tabHoverName(index int) string { return fmt.Sprintf("tab %d", index) }
 
 func paneHoverName(id layout.PaneID) string { return fmt.Sprintf("pane %d", id) }
 
+// rowHoverName names a row, or a button, by where it starts: buttons share their row.
 func rowHoverName(id layout.PaneID, row image.Rectangle) string {
-	return fmt.Sprintf("row %d %d", id, row.Min.Y)
+	return fmt.Sprintf("row %d %d %d", id, row.Min.X, row.Min.Y)
 }
 
 // hoverTargetAt names what is under the mouse, a tab's name, a pane's title or a list's row not
 // selected, with the animation that plays on it; "" when it is none.
 func (a *App) hoverTargetAt(point image.Point) (string, animation) {
+	if spot, ok := a.hintSpotAt(point); ok && (a.mode != normalMode || point.Y > 0) {
+		return rowHoverName(spot.hoverPane(), spot.rect), animation{pane: spot.hoverPane(), target: target{kind: targetListRow, row: spot.rect}}
+	}
 	if a.mode != normalMode {
 		return a.rowHoverAt(point)
 	}
@@ -136,6 +140,9 @@ func listRowAt(list image.Rectangle, point image.Point, first, n, selected int) 
 // listRowAt is the list row on screen at point, of the pane shown there, and whether it is the
 // selected one. Rows light only while no popup is over the panes.
 func (a *App) listRowAt(point image.Point) (layout.PaneID, image.Rectangle, bool, bool) {
+	if spot, ok := a.hintSpotAt(point); ok {
+		return spot.hoverPane(), spot.rect, false, true
+	}
 	if a.mode != normalMode {
 		row, selected, ok := a.popupRowAt(point)
 		return popupPane, row, selected, ok
@@ -145,6 +152,13 @@ func (a *App) listRowAt(point image.Point) (layout.PaneID, image.Rectangle, bool
 		return 0, image.Rectangle{}, false, false
 	}
 	id, ok := t.paneAt(point, a.workspaceArea())
+	if _, rects, offered := a.rerunLayout(t, id); ok && offered {
+		i, on := buttonAt(rects, point)
+		if !on {
+			return 0, image.Rectangle{}, false, false
+		}
+		return id, rects[i], false, true
+	}
 	lister, isList := t.views[id].(rowLister)
 	if !ok || !isList {
 		return 0, image.Rectangle{}, false, false

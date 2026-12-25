@@ -562,7 +562,7 @@ func (p *logsPanel) Draw(screen uv.Screen, area uv.Rectangle) {
 	case p.focusList:
 		hints = logsListHints
 	}
-	rows := drawHints(screen, area, p.app.hint("logs", hints), pal.panelMuted)
+	rows := drawHints(screen, area, p.app.footer("logs", hints), pal.panelMuted)
 	body := image.Rect(area.Min.X, area.Min.Y, area.Max.X, max(area.Max.Y-rows-1, area.Min.Y))
 	lists, preview := p.splitView(body)
 	// drawn last, the log shows the selection the list settled on

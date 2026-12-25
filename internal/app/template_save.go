@@ -155,7 +155,7 @@ func (a *App) templateOf(s *templateSave, name string) templates.Template {
 func (a *App) drawTemplateSave(screen uv.Screen) {
 	s := &a.templateSave
 	area := image.Rect(0, 0, a.size.X, a.size.Y)
-	hints := a.hint("prompt", templateSaveHints)
+	hints := a.footer("prompt", templateSaveHints)
 	more := moreHintRows(hints, min(72, a.size.X))
 	inner := a.drawPanel(screen, centeredRect(area, 72, panelHeight(len(s.panes)+4+more)), "save the tab as a template")
 	rows := max(inner.Dy()-4-more, 1)

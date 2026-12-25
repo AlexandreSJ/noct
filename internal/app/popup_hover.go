@@ -39,6 +39,13 @@ func (a *App) popupRowAt(point image.Point) (image.Rectangle, bool, bool) {
 	case choiceMode:
 		i, ok := a.choiceAt(point)
 		return row(a.choiceInner()), ok && i == a.choice.selected, ok
+	case confirmMode:
+		_, rects := a.confirmLayout()
+		i, ok := buttonAt(rects, point)
+		if !ok {
+			return image.Rectangle{}, false, false
+		}
+		return rects[i], false, true
 	case finderMode:
 		i, ok := a.finderAt(point)
 		return row(a.finderRows()), ok && i == a.finder.selected, ok

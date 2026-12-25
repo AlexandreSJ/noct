@@ -25,6 +25,8 @@ func (a *App) render() error {
 }
 
 func (a *App) draw(screen uv.Screen, area uv.Rectangle) {
+	screen = &hintScreen{Screen: screen, app: a}
+	a.hintSpots = a.hintSpots[:0]
 	at, shot := a.now(), a.takeShot()
 	if shot.tab != nil {
 		a.seen(shot.focused) // a pane in focus on screen has no activity to tell
@@ -69,7 +71,7 @@ func (a *App) drawModeOverlay(screen uv.Screen) {
 	case configMode:
 		a.drawConfigPanel(screen)
 	case confirmMode:
-		a.drawShortcutsPopup(screen, a.confirm.question, "confirm", a.confirmShortcuts(), "")
+		a.drawConfirm(screen)
 	case formMode:
 		a.drawForm(screen)
 	case scriptFormMode:
@@ -145,12 +147,12 @@ func (a *App) drawPlacedPane(screen uv.Screen, t *tab, placed placedPane) {
 	}
 	a.paneTitles[id] = drawFrameStatus(screen, frame, title, strings.Join(status, "  "), lineStyle, titleStyle)
 	a.drawExits(screen, t, frame, lineStyle)
+	a.drawingPane = id
 	if !a.drawFiltered(viewScreen, t.views[id], id, contentRect(frame)) {
 		t.views[id].Draw(viewScreen, contentRect(frame))
 	}
-	if command := a.pendingRerun(id); command != "" {
-		a.drawRerun(screen, contentRect(frame), command)
-	}
+	a.drawingPane = 0
+	a.drawRerun(screen, t, id)
 	a.highlightSelection(screen, t, id)
 }
 
@@ -161,6 +163,8 @@ type themedScreen struct {
 	text       color.Color
 	ansi       *[theme.ANSICount]color.Color
 }
+
+func (s themedScreen) hintRecorder() *hintScreen { return recorderOf(s.Screen) }
 
 func (s themedScreen) SetCell(x, y int, cell *uv.Cell) {
 	if cell == nil {
@@ -457,16 +461,28 @@ func setRune(screen uv.Screen, x, y int, content string, style uv.Style) {
 // drawText writes text from column x up to maxX, cutting it at a grapheme boundary.
 // It returns the column right after the last cell written.
 func drawText(screen uv.Screen, x, y, maxX int, text string, style uv.Style) int {
+	var marks *hintReader // a footer's keys, read only in the texts that mark them
 	for text != "" {
 		grapheme, width := ansi.FirstGraphemeCluster(text, ansi.GraphemeWidth)
 		text = text[len(grapheme):]
 		if width == 0 {
+			if isHintMark(grapheme) {
+				if marks == nil {
+					marks = newHintReader(screen)
+				}
+				marks.mark(grapheme, x, y)
+			}
 			continue
 		}
 		if x+width > maxX {
 			break
 		}
-		screen.SetCell(x, y, &uv.Cell{Content: grapheme, Width: width, Style: style})
+		cell := uv.Cell{Content: grapheme, Width: width, Style: style}
+		if marks != nil {
+			marks.see(grapheme)
+			cell.Style = marks.style(style)
+		}
+		screen.SetCell(x, y, &cell)
 		x += width
 	}
 	return x

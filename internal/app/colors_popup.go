@@ -189,7 +189,7 @@ func (a *App) drawColors(screen uv.Screen) {
 	if p.picker != nil {
 		hints = p.picker.hints()
 	}
-	hints = a.hint("config", hints)
+	hints = a.footer("config", hints)
 	more := moreHintRows(hints, min(themePanelWidth, a.size.X))
 	height := panelHeight(len(p.rows) + 3 + more)
 	full := a.drawPanel(screen, centeredRect(image.Rect(0, 0, a.size.X, a.size.Y), themePanelWidth, max(height, stageMinHeight+4+more, panelHeight(pickerHeight+3+more))), "colors of the panel and tab")

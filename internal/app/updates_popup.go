@@ -119,18 +119,18 @@ func (a *App) changelogRows(width int) [][]styledText {
 func (a *App) updatesHints() string {
 	hints := ""
 	if a.canCheck() {
-		hints = "{c} check  "
+		hints = emphasize("{c} check") + "  "
 	}
 	if _, ok := a.newestRelease(); ok && a.updates.installed == "" && !a.updates.installing {
-		hints += "{u} update  "
+		hints += emphasize("{u} update") + "  "
 	}
 	if a.updates.installed != "" {
-		hints += "{r} restart  "
+		hints += emphasize("{r} restart") + "  "
 	}
 	if a.updates.manual != "" {
-		hints += "{y} copy  "
+		hints += emphasize("{y} copy") + "  "
 	}
-	return a.hint("updates", hints+"{up}{down} scroll  esc")
+	return a.footer("updates", hints+"{up}{down} scroll  esc")
 }
 
 func (a *App) drawUpdates(screen uv.Screen) {

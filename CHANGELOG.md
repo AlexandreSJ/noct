@@ -11,6 +11,19 @@ the shortcut is `Alt` by default. How to write an entry is in
 
 ## Unreleased
 
+### Changed
+
+- A question's answers (`quit noct?`, `delete …?` and the others) and the `run again?` box over a
+  reopened terminal are buttons now, `[ enter yes ]` `[ esc cancel ]`: a click answers as the key
+  does, and the mouse over a button lights it with the hover animation. A click outside a
+  question cancels it.
+- The keys in the hints at the bottom of every noct pane and popup are clickable: a click on
+  `enter`, `e`, `esc` or `r` does what the key does there, and the mouse over a key lights it.
+  A click outside any popup closes it, as `Esc` does.
+- In the updates popup (`Alt+C`), the actions you can take now, `c check`, `u update`,
+  `r restart`, show their key in the accent color and their name in the text color, so they
+  stand out from the other hints.
+
 ## v0.4.1 - 2026-11-30
 
 ### Added

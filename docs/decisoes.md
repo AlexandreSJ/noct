@@ -263,6 +263,8 @@ O caso da home (sem caracteres largos) não se reproduz no emulador: a sequênci
 
 **Consequências.** Capturar o mouse tira do terminal de fora a seleção de texto sem `Shift`; quem prefere a nativa desliga o mouse no config. Algumas combinações de `Ctrl+Alt` são capturadas pelo ambiente gráfico antes de chegar ao terminal; o modificador pode ser trocado ou desligado. Soltar o botão fora da janela durante um arraste pode não chegar ao noct; o próximo clique termina o arraste.
 
+*Emenda (2026-12-25):* as teclas das dicas no rodapé de todo painel e popup são clicáveis, com a animação de hover sobre elas, e um clique fora de um popup o fecha como `Esc` (pedido do mantenedor). Para não mudar cada desenho de rodapé, `App.footer` marca cada tecla da dica com caracteres que não ocupam célula, e `drawText` guarda onde cada tecla marcada caiu, com o painel ou o popup que a desenhou; o clique manda a tecla como se fosse digitada, e as teclas trocadas pelo usuário valem. `App.hint` continua sem marcas, para os textos que não são rodapé (`internal/app/hint_keys.go`).
+
 ## ADR-021 — Editor escolhido no config
 
 **Contexto.** Scripts eram editados no `$VISUAL`/`$EDITOR`, com `vi` como último recurso. O mantenedor pediu que o editor fosse escolhido no config, com `vim` como padrão, `nano` como alternativa, os outros editores instalados detectados e um comando livre.
@@ -620,6 +622,7 @@ O caso da home (sem caracteres largos) não se reproduz no emulador: a sequênci
 
 **Consequências.** Rodar de novo é rodar a mesma linha: programas que retomam o próprio estado (`claude --resume`) precisam que a linha diga isso. Um comando com segredos na linha de comando fica gravado em `sessions.json`, como já fica no histórico do shell. O log de um terminal pode atravessar dias e reaberturas, numa só entrada com a data em que começou.
 
+*Emenda (2026-12-02):* as respostas da caixa, e as de toda pergunta (`quit noct?`, `delete …?`), são botões clicáveis, `[ enter run again ]` e `[ esc cancel ]`, que o mouse acende como a uma linha de lista (`internal/app/buttons.go`). O mantenedor pediu: só o teclado respondia. Um clique na caixa fora dos botões não chega ao terminal; um clique fora da pergunta a cancela.
 
 ## ADR-047 — Releases, versão na barra de tabs e atualização pelo próprio noct
 

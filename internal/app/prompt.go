@@ -4,6 +4,8 @@ import (
 	"image"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
+
 	uv "github.com/AlexandreSJ/noct/third_party/ultraviolet"
 )
 
@@ -80,7 +82,7 @@ func (a *App) drawPrompt(screen uv.Screen) {
 	area := image.Rect(0, 0, a.size.X, a.size.Y)
 	// wide enough for what is typed, such as an agent's command, up to the screen
 	width := max(50, min(len(a.prompt.input.String())+8, a.size.X-4))
-	hints := a.hint("prompt", a.prompt.hints)
+	hints := a.footer("prompt", a.prompt.hints)
 	inner := a.drawPanel(screen, centeredRect(area, width, panelHeight(3+moreHintRows(hints, width))), a.prompt.title)
 	a.prompt.input.draw(screen, inner.Min.X+1, inner.Min.Y, inner.Dx()-2, false, a.palette.typing(), a.palette.selectedRow)
 	drawHints(screen, inner, hints, a.palette.panelMuted)
@@ -95,12 +97,44 @@ func (a *App) askToConfirmWith(question, again string, accept func()) {
 	a.mode = confirmMode
 }
 
-func (a *App) confirmShortcuts() []shortcut {
+// confirmButtons are the question's answers: yes, by enter or the key that asked, and cancel.
+func (a *App) confirmButtons() []button {
 	yes := "{enter}"
 	if a.confirm.again != "" {
 		yes += " / " + a.confirm.again
 	}
-	return []shortcut{{yes, "yes", false}, {"esc", "cancel", false}}
+	return []button{
+		{keys: yes, label: "yes", press: func() { a.answerConfirm(true) }},
+		{keys: "esc", label: "cancel", press: func() { a.answerConfirm(false) }},
+	}
+}
+
+// confirmLayout is where the question shows: its popup, wide enough for the question and the
+// buttons, and the buttons' places in it.
+func (a *App) confirmLayout() (image.Rectangle, []image.Rectangle) {
+	buttons := a.confirmButtons()
+	width := max(36, ansi.StringWidth(a.confirm.question)+8, a.buttonsWidth("confirm", buttons)+6)
+	area := centeredRect(image.Rect(0, 0, a.size.X, a.size.Y), min(width, a.size.X-2), panelHeight(1))
+	inner := area.Inset(2)
+	return area, a.buttonRects(inner, inner.Min.Y, "confirm", buttons)
+}
+
+func (a *App) drawConfirm(screen uv.Screen) {
+	area, _ := a.confirmLayout()
+	inner := a.drawPanel(screen, area, a.confirm.question)
+	a.drawButtons(screen, inner, inner.Min.Y, "confirm", a.confirmButtons())
+}
+
+// clickConfirm answers as the button clicked; a click outside the popup cancels, as esc does.
+func (a *App) clickConfirm(point image.Point) {
+	area, rects := a.confirmLayout()
+	if !point.In(area) {
+		a.answerConfirm(false)
+		return
+	}
+	if i, ok := buttonAt(rects, point); ok {
+		a.confirmButtons()[i].press()
+	}
 }
 
 func (a *App) handleConfirmKey(key uv.KeyPressEvent) {
@@ -110,12 +144,18 @@ func (a *App) handleConfirmKey(key uv.KeyPressEvent) {
 	}
 	switch name {
 	case "enter", "y":
-		a.mode = normalMode
-		a.confirm.accept()
+		a.answerConfirm(true)
 	case "esc", "n":
-		a.mode = normalMode
-		if a.confirm.cancel != nil {
-			a.confirm.cancel()
-		}
+		a.answerConfirm(false)
+	}
+}
+
+func (a *App) answerConfirm(yes bool) {
+	a.mode = normalMode
+	switch {
+	case yes:
+		a.confirm.accept()
+	case a.confirm.cancel != nil:
+		a.confirm.cancel()
 	}
 }

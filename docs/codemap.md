@@ -58,7 +58,9 @@ Keep this table current: add a row when you add a package or a main file, and fi
 | `internal/app/sessions.go` | Sessions: create, switch, close (keeping the layout), delete, rename; the command line's list and delete |
 | `internal/app/panel_state.go` | How the inspect, logs and scripts panels were left, saved with the session and set again when it opens: selection, toggles, the editor open and its unsaved rows (`draft`), never a secret's text |
 | `internal/app/sessions_saved.go` | Saving sessions to `sessions.json` and opening a closed one again: tabs, panes, views and their directories; the session of each terminal's log |
-| `internal/app/rerun.go` | The box over a reopened terminal offering to run again what it ran (enter types it, esc forgets it); typing text into a view |
+| `internal/app/rerun.go` | The box over a reopened terminal offering to run again what it ran (enter or its button types it, esc or cancel forgets it); typing text into a view |
+| `internal/app/hint_keys.go` | Clickable footer keys: `footer` marks each key of a hint, `drawText` keeps where marked keys land, a click presses the key and hovering lights it; emphasized footer parts |
+| `internal/app/buttons.go` | Buttons side by side for a question's answers: drawn as `[ key label ]`, clicked, and lit by hovering |
 | `internal/app/sessions_popup.go` | Sessions popup (prefix+o): the sessions by last use, keys to open, create, rename, close and delete |
 | `internal/app/updates.go` | Updates: the cache of the last check, checking once it is a day old or on demand (with the ETag and a cooldown), installing the newest in the background, the command to install by hand, restarting into it |
 | `internal/app/updates_popup.go` | Updates popup (prefix+c): what is new, the changelog of every release, keys to check, update, copy the command and restart |
@@ -80,7 +82,7 @@ Keep this table current: add a row when you add a package or a main file, and fi
 | `internal/app/raven2.ascii` | The raven logo embedded in the binary |
 | `internal/app/keys.go` | Key routing by mode, command, move and move-tab modes, the shortcuts table and popup |
 | `internal/app/lock.go` | The lock (prefix+b): which commands it holds back and the hint on how to unlock |
-| `internal/app/prompt.go` | Text prompt (tab and panel rename, new folder) and yes/no confirmation (quit, delete) |
+| `internal/app/prompt.go` | Text prompt (tab and panel rename, new folder) and yes/no confirmation (quit, delete) with its buttons |
 | `internal/app/choice.go` | A choice of a few options (new directory or script) |
 | `internal/app/info_popup.go` | An info popup (what a flow's step does, a screen's keys): its filter, scrolling by keys and wheel, back to the screen it was opened from |
 | `internal/app/textfield.go` | The one-line text field every prompt, form, search and config row types into: cursor, shell editing keys, paste (bracketed or OSC 52), the text a drag marks, cursor view |
@@ -163,7 +165,7 @@ Keep this table current: add a row when you add a package or a main file, and fi
 | `internal/app/templates_popup.go` | The popup of prefix + T: the user's and the project's templates with the layout of the selected one, opening one as a tab, and edit, rename and delete; the template a new session opens with (`noct new --template`) |
 | `internal/app/animation.go` | Animations: what changed since the last frame, the ones running, and drawing them over the frame without touching the programs |
 | `internal/app/hover.go` | Hover: what is under the mouse (a tab's name, a pane's title, a list's row), its animation there and back, and lighting list rows |
-| `internal/app/popup_hover.go` | The rows a click picks in popups (`popupRowAt`), which hovering lights, and the clicks of choices and the search |
+| `internal/app/popup_hover.go` | The rows and buttons a click picks in popups (`popupRowAt`), which hovering lights, and the clicks of choices and the search |
 | `internal/app/popup_selection.go` | Dragging over a popup's text to copy it, from the cells its frame showed |
 | `internal/app/effects_sweep.go` | The effects that move or sweep: `slide-left` and `slide-right` in and back out, the `shine` band toward the color that stands out |
 | `internal/app/effects.go` | The animation effects as functions of time: easing, 01 and jitter |

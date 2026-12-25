@@ -171,9 +171,9 @@ func (a *App) drawMCP(screen uv.Screen) {
 	lines := a.mcpApprovalLines(textWidth)
 	lines = append(lines, a.mcpConnectedLines()...)
 	lines = append(lines, a.mcpSetupLines(setups)...)
-	hints := a.hint("mcp", approvalHints)
+	hints := a.footer("mcp", approvalHints)
 	if i := a.mcpSelected - len(a.approvals); i >= 0 && i < len(setups) {
-		hints = a.hint("mcp", setupHints)
+		hints = a.footer("mcp", setupHints)
 		lines = append(lines, a.mcpSetupDetailLines(setups[i], textWidth)...)
 	}
 	area := image.Rect(0, 0, a.size.X, a.size.Y)

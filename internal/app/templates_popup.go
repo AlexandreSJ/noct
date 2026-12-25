@@ -236,7 +236,7 @@ func drawLayoutStage(screen uv.Screen, area image.Rectangle, p *palette, shape l
 func (a *App) drawTemplates(screen uv.Screen) {
 	p := &a.templates
 	area := image.Rect(0, 0, a.size.X, a.size.Y)
-	hints := a.hint("prompt", templatesHints)
+	hints := a.footer("prompt", templatesHints)
 	more := moreHintRows(hints, min(themePanelWidth, a.size.X))
 	full := a.drawPanel(screen, centeredRect(area, themePanelWidth, max(panelHeight(len(p.list)+2+more), 20)), "templates")
 	inner := full

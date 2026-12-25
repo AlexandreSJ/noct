@@ -252,7 +252,7 @@ func (a *App) drawScriptForm(screen uv.Screen) {
 	a.drawTypedField(screen, inner, inner.Min.Y, "name", nameField)
 	a.drawTypedField(screen, inner, inner.Min.Y+1, "program", programField)
 
-	hints := wrapHints(a.hint("script-form", scriptFormHints), inner.Dx()-1, maxHintRows)
+	hints := wrapHints(a.footer("script-form", scriptFormHints), inner.Dx()-1, maxHintRows)
 	boxes := image.Rect(inner.Min.X, inner.Min.Y+3, inner.Max.X, inner.Max.Y-1-len(hints))
 	middleX, middleY := boxes.Min.X+boxes.Dx()/2, boxes.Min.Y+boxes.Dy()/2
 	a.drawPartBox(screen, image.Rect(boxes.Min.X, boxes.Min.Y, middleX, middleY), runPart)

@@ -251,7 +251,7 @@ func (p *scriptsPanel) selectKey(key string) {
 
 func (p *scriptsPanel) Draw(screen uv.Screen, area uv.Rectangle) {
 	pal := &p.app.palette
-	rows := drawHints(screen, area, p.app.hint("scripts", scriptsHints), pal.panelMuted)
+	rows := drawHints(screen, area, p.app.footer("scripts", scriptsHints), pal.panelMuted)
 	body := image.Rect(area.Min.X, area.Min.Y, area.Max.X, area.Max.Y-rows)
 	body = p.drawProblems(screen, body)
 	if p.filter.on() && body.Dy() > 3 {
